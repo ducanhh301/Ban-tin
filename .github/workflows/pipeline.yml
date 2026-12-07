@@ -46,6 +46,8 @@ jobs:
             mkdir -p store && git -C store init -q -b data && git -C store remote add origin "$URL"
           fi
           mkdir -p store/data
+          # Lần đẩy code đầu tiên (chưa có dữ liệu): chạy luôn một bản tin
+          if [ "$MODE" = "deploy" ] && [ ! -f store/data/digests.json ]; then echo "MODE=digest" >> "$GITHUB_ENV"; echo "FIRST_RUN=1" >> "$GITHUB_ENV"; fi
       - name: Thu thập và tóm tắt tin
         if: env.MODE != 'deploy'
         run: node pipeline/run.js ${{ env.MODE }}
@@ -67,7 +69,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Gửi thông báo bản tin
         if: env.MODE == 'digest'
-        run: node pipeline/run.js announce ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}
+        run: node pipeline/run.js announce ${{ (github.event_name == 'workflow_dispatch' || env.FIRST_RUN == '1') && '--now' || '' }}
       - name: Giữ lịch chạy luôn bật
         if: always() && github.event_name == 'schedule'
         env: { GH_TOKEN: '${{ github.token }}' }
