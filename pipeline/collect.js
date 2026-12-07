@@ -16,7 +16,7 @@ const parser = new Parser({ timeout: 15000, headers: { 'user-agent': 'Mozilla/5.
 
 async function fetchFeeds(feeds) {
   const items = [];
-  const results = await Promise.allSettled(feeds.map((f) => parser.parseURL(f.url).then((feed) => ({ f, feed }))));
+  const results = await Promise.allSettled(feeds.map((f) => withTimeout(parser.parseURL(f.url), 20000, f.name).then((feed) => ({ f, feed }))));
   results.forEach((r, i) => {
     if (r.status === 'rejected') return console.warn(`[rss] ${feeds[i].name}: ${r.reason?.message}`);
     const { f, feed } = r.value;
@@ -41,6 +41,7 @@ async function fetchFeeds(feeds) {
   return items;
 }
 
+const withTimeout = (p, ms, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`quá ${ms / 1000}s: ${label}`)), ms))]);
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
 export async function collect() {
@@ -61,7 +62,9 @@ export async function collect() {
   const recentClusters = [...new Set(recent.map((r) => r.cluster).filter(Boolean))];
 
   // 1) Phân loại theo lô 40 tin
+  const deadline = Date.now() + Number(process.env.AI_BUDGET_MIN || 12) * 60e3; // giới hạn thời gian mỗi lượt
   for (const batch of chunk(items, 40)) {
+    if (Date.now() > deadline) { console.warn('[classify] hết thời gian, để lại cho lần sau'); break; }
     try {
       const res = await askJSON(classifyPrompt(batch, recentClusters));
       for (const r of res.items || []) {
@@ -93,9 +96,10 @@ export async function collect() {
   }
 
   // 3) Tóm tắt theo lô 4 bài
-  await Promise.all(toSummarize.map(async (it) => { it.text = (await fetchArticleText(it.url)) || it.snippet; }));
+  await Promise.all(toSummarize.map(async (it) => { it.text = (await withTimeout(fetchArticleText(it.url), 15000, it.url).catch(() => '')) || it.snippet; }));
   const ready = [];
   for (const batch of chunk(toSummarize, 4)) {
+    if (Date.now() > deadline) { console.warn('[summarize] hết thời gian, để lại cho lần sau'); break; }
     try {
       const res = await askJSON(summarizePrompt(batch));
       for (const r of res.items || []) {

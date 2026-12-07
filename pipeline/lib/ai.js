@@ -12,6 +12,7 @@ async function gemini(prompt) {
     {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      signal: AbortSignal.timeout(90000),
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
@@ -27,6 +28,7 @@ async function groq(prompt) {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    signal: AbortSignal.timeout(90000),
     body: JSON.stringify({
       model: GROQ_MODEL,
       temperature: 0.3,
@@ -58,7 +60,10 @@ export async function askJSON(prompt) {
   for (const [name, fn] of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        return parse(await fn(prompt));
+        const t0 = Date.now();
+        const out = parse(await fn(prompt));
+        console.log(`[ai] ${name} OK sau ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+        return out;
       } catch (e) {
         lastErr = e;
         console.warn(`[ai] ${name} lỗi (lần ${attempt + 1}): ${e.message}`);

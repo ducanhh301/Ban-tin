@@ -50,6 +50,7 @@ jobs:
           if [ "$MODE" = "deploy" ] && [ ! -f store/data/digests.json ]; then echo "MODE=digest" >> "$GITHUB_ENV"; echo "FIRST_RUN=1" >> "$GITHUB_ENV"; fi
       - name: Thu thập và tóm tắt tin
         if: env.MODE != 'deploy'
+        timeout-minutes: 18
         run: node pipeline/run.js ${{ env.MODE }}
       - name: Lưu dữ liệu
         if: always() && env.MODE != 'deploy'
