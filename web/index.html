@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Bản Tin Cá Nhân</title>
+  <meta name="theme-color" content="#0f1b2d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bản Tin" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script>
+    // Dự phòng khi trình duyệt chặn bộ nhớ cục bộ (chế độ riêng tư, khung nhúng)
+    try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); }
+    catch (e) { const m = {}; Object.defineProperty(window, 'localStorage', { value: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } } }); }
+  </script>
+  <script src="./config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand"><span class="logo">BT</span><span>Bản Tin</span></a>
+    <button id="lang" class="lang" aria-label="Đổi ngôn ngữ">EN</button>
+  </header>
+  <div id="demo-banner" class="demo" hidden>Chế độ xem thử · dữ liệu mẫu</div>
+  <main id="view"><div class="empty">Đang tải…</div></main>
+  <nav class="tabbar">
+    <a href="#/" data-tab="d"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Bản tin</a>
+    <a href="#/follows" data-tab="follows"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg>Theo dõi</a>
+    <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Đã lưu</a>
+    <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Cài đặt</a>
+  </nav>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

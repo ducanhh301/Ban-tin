@@ -1,0 +1,381 @@
+{
+ "digests": [
+  {
+   "id": "2026-12-04-sang",
+   "edition": "sang",
+   "created_at": "2026-12-04T08:16:02.850Z",
+   "article_ids": [
+    "a1",
+    "a2",
+    "a3",
+    "a4",
+    "a5",
+    "a6",
+    "a7",
+    "a8"
+   ],
+   "headline": "[Mẫu] Ngân hàng trung ương lớn bất ngờ giảm lãi suất 0,5 điểm"
+  },
+  {
+   "id": "2026-12-03-toi",
+   "edition": "toi",
+   "created_at": "2026-12-03T18:16:02.850Z",
+   "article_ids": [
+    "a3",
+    "a4",
+    "a5",
+    "a6"
+   ],
+   "headline": "[Mẫu] Hai nền kinh tế lớn đạt thỏa thuận tạm hoãn tăng thuế quan"
+  }
+ ],
+ "articles": [
+  {
+   "id": "a1",
+   "url": "https://example.com/a1",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Major central bank surprises with 50bp rate cut",
+   "published_at": "2026-12-04T05:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "kinh-te",
+   "importance": 5,
+   "cluster_size": 6,
+   "keywords": [
+    "central bank",
+    "interest rates",
+    "usd"
+   ],
+   "follows": [],
+   "title_vi": "[Mẫu] Ngân hàng trung ương lớn bất ngờ giảm lãi suất 0,5 điểm",
+   "title_en": "[Sample] Major central bank surprises with 50bp rate cut",
+   "summary_vi": {
+    "lead": "Quyết định **giảm 0,5 điểm phần trăm** lãi suất cao hơn dự báo, nhằm đỡ đà chậm lại của tiêu dùng.",
+    "points": [
+     "Mức cắt giảm **0,5 điểm** gấp đôi kỳ vọng của thị trường.",
+     "Lý do chính: **tiêu dùng bán lẻ** giảm 3 tháng liên tiếp.",
+     "Thị trường chứng khoán châu Á **tăng mạnh** ngay sau thông báo.",
+     "Đồng USD **suy yếu**, có lợi cho hàng nhập khẩu tính bằng USD."
+    ],
+    "numbers": [
+     "Lãi suất mới: 3,75%",
+     "Dự báo trước đó: giảm 0,25 điểm"
+    ],
+    "implication": "Chi phí vốn giảm và USD yếu có thể giúp **giá nhập nguyên liệu** (vải, cao su) dễ thở hơn trong 1–2 quý tới."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Major central bank surprises with 50bp rate cut",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a2",
+   "url": "https://example.com/a2",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Global sportswear brand bets big on pickleball",
+   "published_at": "2026-12-04T04:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "kinh-doanh",
+   "importance": 4,
+   "cluster_size": 1,
+   "keywords": [
+    "pickleball",
+    "sportswear",
+    "sponsorship"
+   ],
+   "follows": [
+    "Pickleball"
+   ],
+   "title_vi": "[Mẫu] Hãng đồ thể thao toàn cầu dồn ngân sách vào pickleball",
+   "title_en": "[Sample] Global sportswear brand bets big on pickleball",
+   "summary_vi": {
+    "lead": "Một thương hiệu đồ thể thao hàng đầu công bố dòng sản phẩm **pickleball** riêng và tài trợ giải chuyên nghiệp.",
+    "points": [
+     "Ra mắt **12 mẫu vợt và giày** chuyên pickleball trong năm tới.",
+     "Ký hợp đồng tài trợ **giải đấu chuyên nghiệp** tại Mỹ và châu Á.",
+     "Lý do: nhóm người chơi **25–45 tuổi** tăng nhanh nhất."
+    ],
+    "numbers": [
+     "Số người chơi pickleball tăng ~50%/năm (theo công bố của hãng)"
+    ],
+    "implication": "Tín hiệu cho thấy **pickleball** đang chuyển từ phong trào sang thị trường lớn. Thương hiệu nội địa cần đi trước ở **phân khúc tầm trung**."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Global sportswear brand bets big on pickleball",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a3",
+   "url": "https://example.com/a3",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Two major economies agree to pause new tariffs",
+   "published_at": "2026-12-04T03:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "chinh-tri",
+   "importance": 4,
+   "cluster_size": 4,
+   "keywords": [
+    "tariffs",
+    "trade",
+    "supply chain"
+   ],
+   "follows": [],
+   "title_vi": "[Mẫu] Hai nền kinh tế lớn đạt thỏa thuận tạm hoãn tăng thuế quan",
+   "title_en": "[Sample] Two major economies agree to pause new tariffs",
+   "summary_vi": {
+    "lead": "Thỏa thuận **tạm hoãn 90 ngày** các mức thuế mới, mở đường cho vòng đàm phán tiếp theo.",
+    "points": [
+     "Các mức thuế dự kiến **tạm dừng 90 ngày**.",
+     "Hai bên lập **nhóm công tác** về chuỗi cung ứng.",
+     "Doanh nghiệp xuất khẩu châu Á được hưởng lợi gián tiếp."
+    ],
+    "numbers": [],
+    "implication": "Rủi ro **giá vốn hàng nhập** giảm ngắn hạn; nên tận dụng để chốt đơn sản xuất quý tới."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Two major economies agree to pause new tariffs",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a4",
+   "url": "https://example.com/a4",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] International women's volleyball league unveils new season",
+   "published_at": "2026-12-04T02:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "the-thao",
+   "importance": 3,
+   "cluster_size": 1,
+   "keywords": [
+    "volleyball",
+    "southeast asia"
+   ],
+   "follows": [
+    "Bóng chuyền"
+   ],
+   "title_vi": "[Mẫu] Giải bóng chuyền nữ quốc tế công bố lịch thi đấu mùa mới",
+   "title_en": "[Sample] International women's volleyball league unveils new season",
+   "summary_vi": {
+    "lead": "Mùa giải mới tăng **số trận tại châu Á**, trong đó có các điểm tổ chức ở Đông Nam Á.",
+    "points": [
+     "Tổng cộng **16 đội** tham dự.",
+     "Thêm **2 chặng** tại Đông Nam Á.",
+     "Bản quyền truyền hình mở rộng trên nền tảng số."
+    ],
+    "numbers": [
+     "16 đội · 3 chặng châu Á"
+    ],
+    "implication": "Cơ hội **kích hoạt marketing** quanh các chặng thi đấu khu vực."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] International women's volleyball league unveils new season",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a5",
+   "url": "https://example.com/a5",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] AI video tools cut ad costs for small businesses",
+   "published_at": "2026-12-04T01:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "cong-nghe",
+   "importance": 3,
+   "cluster_size": 1,
+   "keywords": [
+    "generative ai",
+    "advertising",
+    "smb"
+   ],
+   "follows": [],
+   "title_vi": "[Mẫu] AI tạo video giúp doanh nghiệp nhỏ giảm 70% chi phí quảng cáo",
+   "title_en": "[Sample] AI video tools cut ad costs for small businesses",
+   "summary_vi": {
+    "lead": "Khảo sát cho thấy doanh nghiệp nhỏ dùng **AI tạo video** giảm mạnh chi phí sản xuất quảng cáo.",
+    "points": [
+     "Chi phí sản xuất video giảm khoảng **70%**.",
+     "Thời gian từ ý tưởng đến xuất bản rút còn **1–2 ngày**.",
+     "Rủi ro: nội dung **đại trà**, khó tạo khác biệt thương hiệu."
+    ],
+    "numbers": [
+     "Giảm ~70% chi phí sản xuất"
+    ],
+    "implication": "Phù hợp cho **nội dung sản phẩm số lượng lớn** trên sàn TMĐT; nên giữ ngân sách cho nội dung thương hiệu cốt lõi."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] AI video tools cut ad costs for small businesses",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a6",
+   "url": "https://example.com/a6",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Vietnam exports post double-digit growth in 11 months",
+   "published_at": "2026-12-04T09:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "kinh-te",
+   "importance": 4,
+   "cluster_size": 1,
+   "keywords": [
+    "vietnam",
+    "exports",
+    "textiles"
+   ],
+   "follows": [],
+   "title_vi": "[Mẫu] Xuất khẩu Việt Nam 11 tháng tăng hai con số",
+   "title_en": "[Sample] Vietnam exports post double-digit growth in 11 months",
+   "summary_vi": {
+    "lead": "Kim ngạch xuất khẩu tăng **hai con số**, dẫn đầu là điện tử và dệt may.",
+    "points": [
+     "**Điện tử** tiếp tục là nhóm hàng lớn nhất.",
+     "**Dệt may, da giày** phục hồi nhờ đơn hàng cuối năm.",
+     "Thặng dư thương mại duy trì ở mức cao."
+    ],
+    "numbers": [
+     "Tăng trưởng: ~12% (minh họa)"
+    ],
+    "implication": "Đơn hàng da giày phục hồi có thể khiến **năng lực xưởng gia công** căng hơn vào quý 1."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Vietnam exports post double-digit growth in 11 months",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a7",
+   "url": "https://example.com/a7",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Badminton federation tweaks service rules",
+   "published_at": "2026-12-04T08:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "the-thao",
+   "importance": 3,
+   "cluster_size": 1,
+   "keywords": [
+    "badminton",
+    "bwf"
+   ],
+   "follows": [
+    "Cầu lông"
+   ],
+   "title_vi": "[Mẫu] Liên đoàn cầu lông thay đổi quy định về giao cầu",
+   "title_en": "[Sample] Badminton federation tweaks service rules",
+   "summary_vi": {
+    "lead": "Quy định mới về **độ cao giao cầu** áp dụng từ mùa giải tới.",
+    "points": [
+     "Áp dụng tại các giải **cấp độ quốc tế**.",
+     "Mục tiêu: giảm tranh cãi trọng tài."
+    ],
+    "numbers": [],
+    "implication": "Nội dung dễ làm **bài kiến thức** cho cộng đồng người chơi."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Badminton federation tweaks service rules",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  },
+  {
+   "id": "a8",
+   "url": "https://example.com/a8",
+   "source": "Nguồn mẫu",
+   "title_orig": "[Sample] Gen Z spends more on community sports experiences",
+   "published_at": "2026-12-04T07:16:02.850Z",
+   "created_at": "2026-12-04T09:16:02.850Z",
+   "topic": "doi-song",
+   "importance": 3,
+   "cluster_size": 1,
+   "keywords": [
+    "gen z",
+    "community",
+    "consumer trends"
+   ],
+   "follows": [],
+   "title_vi": "[Mẫu] Gen Z chi tiêu nhiều hơn cho trải nghiệm thể thao cộng đồng",
+   "title_en": "[Sample] Gen Z spends more on community sports experiences",
+   "summary_vi": {
+    "lead": "Người trẻ ưu tiên **trải nghiệm cộng đồng** (câu lạc bộ, giải phong trào) hơn mua sắm thuần túy.",
+    "points": [
+     "**Câu lạc bộ** và giải phong trào là điểm chạm chính.",
+     "Thương hiệu gắn với **cộng đồng** được tin hơn quảng cáo."
+    ],
+    "numbers": [],
+    "implication": "Củng cố hướng xây **hệ sinh thái cộng đồng** thay vì chỉ chạy quảng cáo chuyển đổi."
+   },
+   "summary_en": {
+    "lead": "(EN) [Sample] Gen Z spends more on community sports experiences",
+    "points": [
+     "English summary is generated alongside the Vietnamese one.",
+     "English summary is generated alongside the Vietnamese one."
+    ],
+    "numbers": [],
+    "implication": "English version of the business implication."
+   }
+  }
+ ],
+ "follows": [
+  {
+   "id": 1,
+   "label": "Fed",
+   "query": "Federal Reserve"
+  },
+  {
+   "id": 2,
+   "label": "Pickleball",
+   "query": "pickleball"
+  },
+  {
+   "id": 3,
+   "label": "Bóng chuyền",
+   "query": "volleyball"
+  },
+  {
+   "id": 4,
+   "label": "Cầu lông",
+   "query": "badminton BWF"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "ban-tin-ca-nhan",
+  "version": "1.0.0",
+  "scripts": {
+    "collect": "node pipeline/run.js collect",
+    "digest": "node pipeline/run.js digest",
+    "digest:now": "node pipeline/run.js digest --now",
+    "test": "node --test test/*.test.js",
+    "vapid": "node scripts/gen-vapid.js",
+    "serve": "npx --yes http-server web -p 8080 -c-1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "rss-parser": "^3.13.0",
+    "web-push": "^4.0.0"
+  },
+  "type": "module",
+  "private": true
+}
