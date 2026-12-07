@@ -80,6 +80,7 @@ export async function collect() {
     }
   }
   items = items.filter((i) => i.importance);
+  console.log(`[classify] phân loại xong ${items.length} tin`);
 
   // 2) Gắn đối tượng theo dõi, gộp trùng, chọn tin cần tóm tắt
   const pool = [...recent];
