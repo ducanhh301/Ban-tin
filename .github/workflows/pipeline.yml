@@ -25,7 +25,6 @@ jobs:
     timeout-minutes: 40
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     env:
-      MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '40 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'deploy' }}
       DATA_DIR: store/data
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -46,14 +45,20 @@ jobs:
             mkdir -p store && git -C store init -q -b data && git -C store remote add origin "$URL"
           fi
           mkdir -p store/data
-          # Lần đẩy code đầu tiên (chưa có dữ liệu): chạy luôn một bản tin
-          if [ "$MODE" = "deploy" ] && [ ! -f store/data/digests.json ]; then echo "MODE=digest" >> "$GITHUB_ENV"; echo "FIRST_RUN=1" >> "$GITHUB_ENV"; fi
+      - name: Xác định việc cần chạy
+        id: mode
+        run: |
+          M="${{ github.event_name == 'schedule' && (github.event.schedule == '40 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'deploy' }}"
+          NOW="${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}"
+          # Chưa có dữ liệu (lần đầu): chạy luôn một bản tin
+          if [ "$M" = "deploy" ] && [ ! -f store/data/digests.json ]; then M=digest; NOW=1; fi
+          echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "now=$NOW" >> "$GITHUB_OUTPUT"; echo "Chế độ: $M"
       - name: Thu thập và tóm tắt tin
-        if: env.MODE != 'deploy'
+        if: steps.mode.outputs.mode != 'deploy'
         timeout-minutes: 18
-        run: node pipeline/run.js ${{ env.MODE }}
+        run: node pipeline/run.js ${{ steps.mode.outputs.mode }}
       - name: Lưu dữ liệu
-        if: always() && env.MODE != 'deploy'
+        if: always() && steps.mode.outputs.mode != 'deploy'
         run: |
           cd store
           git config user.name "ban-tin-bot"; git config user.email "actions@users.noreply.github.com"
@@ -64,13 +69,13 @@ jobs:
           mkdir -p site && cp -r web/. site/ && mkdir -p site/data && cp store/data/*.json site/data/ 2>/dev/null || true
           sed -i "s/bantin-v1/bantin-$(date +%s)/" site/sw.js
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with: { path: site }
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: Gửi thông báo bản tin
-        if: env.MODE == 'digest'
-        run: node pipeline/run.js announce ${{ (github.event_name == 'workflow_dispatch' || env.FIRST_RUN == '1') && '--now' || '' }}
+        if: steps.mode.outputs.mode == 'digest'
+        run: node pipeline/run.js announce ${{ steps.mode.outputs.now == '1' && '--now' || '' }}
       - name: Giữ lịch chạy luôn bật
         if: always() && github.event_name == 'schedule'
         env: { GH_TOKEN: '${{ github.token }}' }
