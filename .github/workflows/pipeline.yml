@@ -1,0 +1,74 @@
+name: Bản tin tự động
+on:
+  schedule:
+    - cron: '15 0-1,3-10,12-16,23 * * *'   # thu thập mỗi giờ, 06:15–23:15 giờ VN
+    - cron: '40 2,11 * * *'                # bản tin 10:00 và 19:00 giờ VN
+  push:
+    branches: [main]
+    paths: ['web/**', 'pipeline/**', '.github/workflows/pipeline.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Việc cần chạy'
+        type: choice
+        options: [digest, collect, deploy]
+        default: digest
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+concurrency: { group: pipeline, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    env:
+      MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '40 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'deploy' }}
+      DATA_DIR: store/data
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --omit=dev
+      - name: Lấy dữ liệu đã lưu (nhánh data)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git clone --depth 1 -b data "$URL" store
+          else
+            mkdir -p store && git -C store init -q -b data && git -C store remote add origin "$URL"
+          fi
+          mkdir -p store/data
+      - name: Thu thập và tóm tắt tin
+        if: env.MODE != 'deploy'
+        run: node pipeline/run.js ${{ env.MODE }}
+      - name: Lưu dữ liệu
+        if: always() && env.MODE != 'deploy'
+        run: |
+          cd store
+          git config user.name "ban-tin-bot"; git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -qm "Cập nhật dữ liệu $(date -u +%FT%TZ)"; git push -q origin data; }
+      - name: Dựng trang web
+        run: |
+          mkdir -p site && cp -r web/. site/ && mkdir -p site/data && cp store/data/*.json site/data/ 2>/dev/null || true
+          sed -i "s/bantin-v1/bantin-$(date +%s)/" site/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Gửi thông báo bản tin
+        if: env.MODE == 'digest'
+        run: node pipeline/run.js announce ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}
+      - name: Giữ lịch chạy luôn bật
+        if: always() && github.event_name == 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/pipeline.yml/enable" || true

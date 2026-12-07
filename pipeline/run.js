@@ -1,13 +1,13 @@
-// node pipeline/run.js collect | digest
+// node pipeline/run.js collect | digest | announce [--now]
 const mode = process.argv[2] || 'collect';
-const { collect } = await import('./collect.js');
+const wait = !process.argv.includes('--now');
 try {
-  if (mode === 'collect') await collect();
+  if (mode === 'collect') await (await import('./collect.js')).collect();
   else if (mode === 'digest') {
-    const { digest } = await import('./digest.js');
-    await collect().catch((e) => console.error('[collect] lỗi trước bản tin:', e.message));
-    await digest({ wait: !process.argv.includes('--now') });
-  } else throw new Error('Chế độ không hợp lệ: ' + mode);
+    await (await import('./collect.js')).collect().catch((e) => console.error('[collect] lỗi trước bản tin:', e.message));
+    await (await import('./digest.js')).digest();
+  } else if (mode === 'announce') await (await import('./digest.js')).announce({ wait });
+  else throw new Error('Chế độ không hợp lệ: ' + mode);
 } catch (e) {
   console.error(e);
   process.exit(1);

@@ -10,9 +10,7 @@
     "serve": "npx --yes http-server web -p 8080 -c-1"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "rss-parser": "^3.13.0",
-    "web-push": "^4.0.0"
+    "rss-parser": "^3.13.0"
   },
   "type": "module",
   "private": true

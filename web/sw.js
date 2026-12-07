@@ -1,5 +1,5 @@
 const CACHE = 'bantin-v1';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './api.js', './config.js', './manifest.webmanifest', './icons/icon-192.png'];
+const SHELL = ['./', './index.html', './styles.css', './app.js', './api.js', './config.js', './manifest.webmanifest', './demo-data.json', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

@@ -56,7 +56,7 @@ function toast(msg) {
 
 // ---------- trạng thái đã đọc ----------
 async function loadReadState() {
-  const ev = await api.recentEvents(30);
+  const ev = await api.recentEvents();
   const s = new Set();
   for (const e of ev) {
     if (e.action === 'open' || e.action === 'read') s.add(e.article_id);
@@ -109,6 +109,11 @@ async function renderDigest(id) {
   const arts = await api.getArticles(d.article_ids);
   const order = new Map(d.article_ids.map((x, i) => [x, i]));
   arts.sort((a, b) => order.get(a.id) - order.get(b.id));
+  // Ưu tiên tin khớp sở thích đọc trên máy này (trong cùng mức quan trọng)
+  const [events, muted, all] = await Promise.all([api.recentEvents(), api.listMuted(), api.allArticles()]);
+  const top = new Map(interestScores(events, new Map(all.map((a) => [a.id, a.keywords || []])), muted));
+  const boost = (a) => (a.keywords || []).reduce((s, k) => s + (top.get(k) || 0), 0);
+  arts.sort((a, b) => (b.importance - a.importance) || (boost(b) - boost(a)) || (order.get(a.id) - order.get(b.id)));
 
   const counts = {};
   arts.forEach((a) => (counts[a.topic] = (counts[a.topic] || 0) + 1));
@@ -191,7 +196,7 @@ async function renderArticle(id) {
     const k = b.dataset.k;
     const follows = await api.listFollows();
     if (follows.some((f) => f.label.toLowerCase() === k)) return toast(`Đã theo dõi "${k}"`);
-    await api.addFollow(k, k);
+    await api.addFollow(k);
     toast(`Đã theo dõi "${k}"`);
   }));
 }
@@ -216,58 +221,46 @@ function interestScores(events, kwMap, muted) {
   return [...sc.entries()].filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 20);
 }
 async function renderFollows() {
-  const [follows, events, muted] = await Promise.all([api.listFollows(), api.recentEvents(60), api.listMuted()]);
-  const ids = [...new Set(events.map((e) => e.article_id))];
-  const arts = await api.getArticles(ids.slice(-400));
+  const [follows, events, muted] = await Promise.all([api.listFollows(), api.recentEvents(), api.listMuted()]);
+  const arts = [...(await api.allArticles()), ...(await api.listSaved())];
   const top = interestScores(events, new Map(arts.map((a) => [a.id, a.keywords || []])), muted);
   const max = top[0]?.[1] || 1;
   view.innerHTML = `
     <header class="page-h"><h1>Theo dõi</h1><p>Người, tổ chức, từ khóa anh muốn bám sát. App tự gom tin và gắn nhãn @.</p></header>
     <form id="addf" class="addf"><input name="label" placeholder="Thêm: Elon Musk, Yonex, lãi suất…" required /><button class="btn">Thêm</button></form>
-    <ul class="follows">${follows.map((f) => `<li><a href="#/f/${encodeURIComponent(f.label)}">@${esc(f.label)}</a><button data-id="${f.id}" aria-label="Bỏ theo dõi">×</button></li>`).join('') || '<li class="muted">Chưa theo dõi ai.</li>'}</ul>
-    <header class="page-h sub"><h2>Anh đang quan tâm</h2><p>Học tự động từ bài anh mở, đọc lâu và lưu. Tin nóng khớp các từ khóa này sẽ được báo ngay (tối đa 3 lần/ngày, không báo 22:00–07:00).</p></header>
+    <ul class="follows">${follows.map((f) => `<li><a href="#/f/${encodeURIComponent(f.label)}">@${esc(f.label)}</a>${f.server ? '<span class="muted small">tự tìm tin</span>' : `<button data-id="${f.id}" aria-label="Bỏ theo dõi">×</button>`}</li>`).join('') || '<li class="muted">Chưa theo dõi ai.</li>'}</ul>
+    <p class="muted small">Mục "tự tìm tin" được hệ thống tìm riêng mỗi giờ. Mục anh thêm ở đây dùng để lọc trong tin đã có; muốn hệ thống tìm thêm tin riêng cho mục đó, anh nhắn Claude.</p>
+    <header class="page-h sub"><h2>Anh đang quan tâm</h2><p>Học tự động từ bài anh mở, đọc lâu và lưu trên thiết bị này. Tin khớp các từ khóa này được đẩy lên đầu bản tin.</p></header>
     <ul class="interests">${top.map(([k, v]) => `<li><span class="ik">${esc(k)}</span><span class="ibar"><i style="width:${(v / max) * 100}%"></i></span><button data-k="${esc(k)}" title="Tắt từ khóa">×</button></li>`).join('') || '<li class="muted">Đọc thêm vài bài để app học sở thích của anh.</li>'}</ul>
     ${muted.length ? `<p class="muted small">Đã tắt: ${muted.map((m) => `<button class="unmute" data-k="${esc(m)}">${esc(m)} ↺</button>`).join(' ')}</p>` : ''}`;
   $('#addf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const label = e.target.label.value.trim();
     if (!label) return;
-    await api.addFollow(label, label);
-    toast(`Đã theo dõi "${label}". Tin sẽ có từ lần cập nhật tới.`);
+    await api.addFollow(label);
+    toast(`Đã theo dõi "${label}"`);
     renderFollows();
   });
-  view.querySelectorAll('.follows button').forEach((b) => b.addEventListener('click', async () => { await api.removeFollow(Number(b.dataset.id)); renderFollows(); }));
+  view.querySelectorAll('.follows button').forEach((b) => b.addEventListener('click', async () => { await api.removeFollow(b.dataset.id); renderFollows(); }));
   view.querySelectorAll('.interests button').forEach((b) => b.addEventListener('click', async () => { await api.muteKeyword(b.dataset.k, true); renderFollows(); }));
   view.querySelectorAll('.unmute').forEach((b) => b.addEventListener('click', async () => { await api.muteKeyword(b.dataset.k, false); renderFollows(); }));
 }
 
 // ---------- màn hình: cài đặt ----------
-function b64ToUint8(b64) {
-  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
-}
-async function enablePush() {
-  if (api.DEMO) return toast('Chế độ xem thử: thông báo sẽ bật được sau khi cài đặt xong.');
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('Trình duyệt chưa hỗ trợ. Trên iPhone, hãy "Thêm vào màn hình chính" trước.');
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return toast('Anh chưa cho phép thông báo.');
-  const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(api.vapidKey()) }));
-  await api.savePushSubscription(sub);
-  toast('Đã bật thông báo cho thiết bị này.');
-  renderSettings();
-}
 async function renderSettings() {
-  const session = await api.getSession();
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const theme = localStorage.getItem('theme') || 'auto';
+  const topic = api.ntfyTopic();
+  const m = await api.meta();
   view.innerHTML = `
     <header class="page-h"><h1>Cài đặt</h1></header>
     <div class="card">
-      <h3>Thông báo</h3>
-      <p>Bản tin lúc <b>10:00</b> và <b>19:00</b>, cùng cảnh báo tin nóng theo sở thích.</p>
-      <button id="push" class="btn">${perm === 'granted' ? '✓ Đã bật · Đăng ký lại' : 'Bật thông báo trên thiết bị này'}</button>
+      <h3>Nhận thông báo</h3>
+      <p>Bản tin lúc <b>10:00</b>, <b>19:00</b> và tin nóng được gửi qua app miễn phí <b>ntfy</b> (không cần tài khoản).</p>
+      <ol class="steps">
+        <li>Cài app <b>ntfy</b> từ App Store hoặc Google Play.</li>
+        <li>Mở app, bấm <b>+</b> và nhập tên topic: <code id="topic">${esc(topic)}</code> <button id="copy" class="mini">Chép</button></li>
+        <li>Bấm <b>Subscribe</b>. Xong.</li>
+      </ol>
     </div>
     <div class="card">
       <h3>Ngôn ngữ tóm tắt</h3>
@@ -279,29 +272,12 @@ async function renderSettings() {
     </div>
     <div class="card">
       <h3>Cài app lên điện thoại</h3>
-      <p><b>iPhone:</b> mở bằng Safari → nút Chia sẻ → "Thêm vào MH chính". Sau đó mở app từ màn hình chính và bật thông báo.<br><b>Android:</b> Chrome → menu ⋮ → "Cài đặt ứng dụng".</p>
+      <p><b>iPhone:</b> mở bằng Safari → nút Chia sẻ → "Thêm vào MH chính".<br><b>Android:</b> Chrome → menu ⋮ → "Cài đặt ứng dụng".</p>
     </div>
-    <div class="card"><p class="muted small">${api.DEMO ? 'Đang chạy chế độ xem thử với dữ liệu mẫu.' : `Đăng nhập: ${esc(session?.user?.email || '')}`}</p>
-      ${api.DEMO ? '' : '<button id="logout" class="btn ghost">Đăng xuất</button>'}</div>`;
-  $('#push').addEventListener('click', enablePush);
+    <p class="muted small">${api.DEMO ? 'Đang hiển thị dữ liệu mẫu (chưa có lượt cập nhật đầu tiên).' : `Cập nhật lần cuối: ${m.updated_at ? ago(m.updated_at) : '—'}. Bài lưu và lịch sử đọc nằm trên thiết bị này.`}</p>`;
+  $('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(topic); toast('Đã chép tên topic'); } catch { toast('Anh chép tay giúp em: ' + topic); } });
   view.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { setLang(b.dataset.lang); renderSettings(); }));
   view.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem('theme', b.dataset.theme); applyTheme(); renderSettings(); }));
-  $('#logout')?.addEventListener('click', async () => { await api.signOut(); location.reload(); });
-}
-
-// ---------- đăng nhập ----------
-function renderLogin() {
-  document.body.classList.add('no-nav');
-  view.innerHTML = `<div class="login">
-    <div class="logo-big">BT</div><h1>Bản Tin Cá Nhân</h1>
-    <p>Nhập email, em gửi link đăng nhập (chỉ cần làm 1 lần trên mỗi thiết bị).</p>
-    <form id="login"><input type="email" name="email" placeholder="email@cua-anh.com" required /><button class="btn">Gửi link đăng nhập</button></form>
-  </div>`;
-  $('#login').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try { await api.signIn(e.target.email.value); toast('Đã gửi. Anh mở email và bấm vào link.'); }
-    catch (err) { toast('Lỗi: ' + err.message); }
-  });
 }
 
 // ---------- điều hướng ----------
@@ -340,12 +316,10 @@ async function start() {
   setLang(state.lang);
   $('#lang').addEventListener('click', () => { setLang(state.lang === 'vi' ? 'en' : 'vi'); route(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  if (api.DEMO) $('#demo-banner').hidden = false;
-  const session = await api.getSession();
-  if (!session) return renderLogin();
   [state.saved] = await Promise.all([api.savedIds(), loadReadState()]);
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushDwell());
-  route();
+  await route();
+  if (api.DEMO) $('#demo-banner').hidden = false;
 }
 start();

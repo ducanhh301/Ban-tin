@@ -2,15 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Parser from 'rss-parser';
-import { fakeSupabase } from './fake-supabase.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-process.env.SUPABASE_URL = 'https://fake.supabase.co';
-process.env.SUPABASE_SERVICE_KEY = 'fake';
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bantin-'));
+process.env.DATA_DIR = DIR;
+const read = (n) => JSON.parse(fs.readFileSync(path.join(DIR, n + '.json'), 'utf8'));
+const notes = [];
 process.env.GEMINI_API_KEY = 'fake';
 process.env.AI_DELAY_MS = '0';
 
-const tables = { follows: [{ id: 1, label: 'Pickleball', query: 'pickleball' }], push_subscriptions: [] };
-const db = fakeSupabase(tables);
 const aiPrompts = [];
 const iso = new Date().toISOString();
 
@@ -33,7 +35,7 @@ Parser.prototype.parseURL = async function (url) {
 
 globalThis.fetch = async (url, init) => {
   url = String(url);
-  if (url.startsWith('https://fake.supabase.co')) return db(url, init);
+  if (url.startsWith('https://ntfy.sh')) { notes.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); }
   if (url.includes('generativelanguage')) {
     const prompt = JSON.parse(init.body).contents[0].parts[0].text;
     aiPrompts.push(prompt);
@@ -58,18 +60,18 @@ globalThis.fetch = async (url, init) => {
 };
 
 const { collect } = await import('../pipeline/collect.js');
-const { digest } = await import('../pipeline/digest.js');
+const { digest, announce } = await import('../pipeline/digest.js');
 
 test('collect: lọc tin cũ, gộp trùng, bỏ tin rác, tóm tắt tin quan trọng', async () => {
   const r = await collect();
-  const arts = tables.articles;
-  assert.equal(arts.find((a) => a.url === 'https://ex.com/old'), undefined, 'tin cũ bị loại');
-  const ready = arts.filter((a) => a.status === 'ready');
-  assert.equal(ready.length, 2, 'một tin lãi suất + một tin pickleball');
-  const rate = ready.find((a) => a.topic === 'kinh-te');
+  const arts = read('articles');
+  const seen = read('seen');
+  assert.equal(seen[Object.keys(seen).find((k) => !arts.find((a) => a.id === k))] > 0, true, 'tin rác/trùng được ghi nhận đã xem');
+  assert.equal(arts.length, 2, 'một tin lãi suất + một tin pickleball');
+  const rate = arts.find((a) => a.topic === 'kinh-te');
   assert.equal(rate.cluster_size, 2, 'tin trùng được gộp');
-  assert.equal(arts.find((a) => a.url === 'https://ex.com/3').status, 'skipped');
-  const pb = ready.find((a) => a.topic === 'kinh-doanh');
+  assert.ok(!arts.find((a) => /Celebrity|Old story/.test(a.title_orig)));
+  const pb = arts.find((a) => a.topic === 'kinh-doanh');
   assert.deepEqual(pb.follows, ['Pickleball']);
   assert.equal(pb.source, 'Example Times');
   assert.match(rate.summary_vi.lead, /\*\*quan trọng\*\*/);
@@ -80,14 +82,21 @@ test('collect: lọc tin cũ, gộp trùng, bỏ tin rác, tóm tắt tin quan t
 test('collect lần 2: không xử lý lại tin đã có', async () => {
   const before = aiPrompts.length;
   const r = await collect();
-  assert.equal(r.added, 0);
+  assert.equal(r.ready, 0);
   assert.equal(aiPrompts.length, before);
+  assert.equal(read('articles').length, 2);
 });
 
-test('digest: tạo bản tin, tin khẩn đứng đầu', async () => {
-  const d = await digest({ wait: false });
-  assert.equal(d.count, 2);
-  const row = tables.digests[0];
-  const first = tables.articles.find((a) => a.id === row.article_ids[0]);
-  assert.equal(first.importance, 5);
+test('digest + announce: tin khẩn đứng đầu, thông báo qua ntfy có link', async () => {
+  const d = await digest();
+  assert.equal(d.picked.length, 2);
+  const row = read('digests')[0];
+  assert.equal(read('articles').find((a) => a.id === row.article_ids[0]).importance, 5);
+  const n = notes.length;
+  await announce({ wait: false });
+  const last = notes.at(-1);
+  assert.equal(notes.length, n + 1);
+  assert.match(last.title, /Bản tin (sáng|tối): 2 tin/);
+  assert.match(last.click, /#\/d\//);
+  assert.equal(last.topic, 'bantin-9099efacd51d');
 });
