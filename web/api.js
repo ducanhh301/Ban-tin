@@ -257,7 +257,7 @@ export async function analyzeDoc(input) {
     const opts = { cache: false, modelTier: 'default' };
     if (input.images?.length) {
       let lim = null; try { lim = await s.limits(); } catch {}
-      if (!lim?.images) throw new Error('Khung xem này chưa cho gửi ảnh tới AI. Anh mở bản web (Cài đặt có link) để phân tích ảnh.');
+      if (lim && lim.images === false) throw new Error('Khung xem này chưa cho gửi ảnh tới AI. Anh mở bản web ducanhh301.github.io/Ban-tin để phân tích ảnh.');
       opts.images = input.images.map((i) => i.blob);
     }
     raw = (await s(prompt, opts)).text;

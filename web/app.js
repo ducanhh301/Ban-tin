@@ -172,13 +172,13 @@ function itemHTML(a) {
   return `<li class="item${state.readSet.has(a.id) ? ' done' : ''}" data-id="${a.id}">
     <button class="check" aria-label="Đánh dấu đã đọc"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <div class="item-main">
-      <div class="item-meta">${topicTag(a.topic)}${isVN(a) ? '<span class="vn-tag">Việt Nam</span>' : ''}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(cap(f))}</span>`).join('')}<span class="date-tag">${dayTag(v)}</span></div>
+      <div class="item-meta">${topicTag(a.topic)}${isVN(a) ? '<span class="vn-tag">Việt Nam</span>' : ''}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(cap(f))}</span>`).join('')}<span class="date-tag">${dayTag(v)} · <b>${pad(v.hh)}:${pad(v.mm)}</b></span></div>
       <a class="item-body" href="#/a/${a.id}">
         <h3>${esc(title(a))}</h3>
         ${s.what ? `<p class="lead">${esc(plain(s.what))}</p>` : ''}
       </a>
       <div class="item-foot">
-        <span class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${esc(sourceNames(a).slice(0, 3).join(', '))}` : esc(a.source)} · ${pad(v.hh)}:${pad(v.mm)}${state.saved.has(a.id) ? ' · ★' : ''}${api.inBrain(a.id) ? ' · <span class="in-brain" title="Đã vào bộ não">◆</span>' : ''}</span>
+        <span class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${esc(sourceNames(a).slice(0, 3).join(', '))}` : esc(a.source)} · ${ago(stamp(a))}${state.saved.has(a.id) ? ' · ★' : ''}${api.inBrain(a.id) ? ' · <span class="in-brain" title="Đã vào bộ não">◆</span>' : ''}</span>
         ${voteBtns(a.id)}
       </div>
     </div>
@@ -553,9 +553,13 @@ function fileToImage(file) {
     const url = URL.createObjectURL(file);
     img.onload = () => {
       const draw = (max, q) => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
-      const big = draw(1600, 0.85), thumb = draw(360, 0.7);
-      URL.revokeObjectURL(url);
-      fetch(big).then((r) => r.blob()).then((blob) => resolve({ mime: 'image/jpeg', b64: big.split(',')[1], blob, thumb, name: file.name }));
+      try {
+        const big = draw(1600, 0.85), thumb = draw(360, 0.7);
+        URL.revokeObjectURL(url);
+        const bin = atob(big.split(',')[1]); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        resolve({ mime: 'image/jpeg', b64: big.split(',')[1], blob: new Blob([bytes], { type: 'image/jpeg' }), thumb, name: file.name });
+      } catch (e) { reject(new Error('Không xử lý được ảnh ' + file.name)); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh ' + file.name)); };
     img.src = url;
@@ -565,10 +569,10 @@ async function renderAnalyze() {
   const list = api.listAnalyses();
   const imgs = [];
   view.innerHTML = `
-    <header class="page-h"><h1>Phân tích tài liệu</h1><p>Dán link, dán nội dung bài viết, hoặc gửi ảnh chụp (bài báo, slide, báo cáo, bài đăng mạng xã hội). AI phân tích chuyên sâu, rút bài học, đưa lời khuyên áp dụng cho công việc của anh, rồi lưu vào bộ não tri thức.</p></header>
+    <header class="page-h"><h1>Phân tích tài liệu</h1><p>Dán nội dung bài viết hoặc gửi ảnh chụp (bài báo, slide, báo cáo, bài đăng mạng xã hội). AI phân tích chuyên sâu, rút bài học, đưa lời khuyên áp dụng cho công việc của anh, rồi lưu vào bộ não tri thức.</p></header>
     ${brainTabs('docs')}
     <form id="anf" class="anf">
-      <textarea name="q" rows="6" placeholder="Dán link (https://…) hoặc dán nội dung bài viết vào đây. Có thể dán ảnh trực tiếp (Ctrl+V)."></textarea>
+      <textarea name="q" rows="6" placeholder="Dán nội dung bài viết vào đây (để trống nếu chỉ gửi ảnh). Có thể dán ảnh trực tiếp bằng Ctrl+V."></textarea>
       <div class="drop" id="drop"><label class="btn ghost" for="files">＋ Thêm ảnh<input id="files" type="file" accept="image/*" multiple class="vh" /></label><span class="muted small">hoặc kéo thả ảnh vào đây · tối đa 6 ảnh</span><div class="thumbs" id="thumbs"></div></div>
       <div class="row"><button class="btn" id="go">Phân tích chuyên sâu</button><span id="anstatus" class="muted small"></span></div>
       <p class="anerr" id="anerr" hidden></p>
@@ -589,11 +593,10 @@ async function renderAnalyze() {
     e.preventDefault();
     const q = e.target.q.value.trim();
     $('#anerr').hidden = true;
-    if (!q && !imgs.length) return toast('Anh dán link, nội dung hoặc thêm ảnh');
+    if (!q && !imgs.length) return toast('Anh dán nội dung hoặc thêm ảnh');
     $('#anstatus').textContent = 'Đang kết nối AI…';
     if (!(await api.aiAvailable())) { $('#anstatus').textContent = ''; return keySetup(view.querySelector('#anf'), () => $('#go').click()); }
-    const firstLine = q.split(/\s+/)[0] || '';
-    const input = { url: isUrl(firstLine) ? firstLine : '', text: isUrl(firstLine) ? q.slice(firstLine.length).trim() : q, images: imgs, thumb: imgs[0]?.thumb || '' };
+    const input = { url: '', text: q, images: imgs, thumb: imgs[0]?.thumb || '' };
     const go = $('#go'), st = $('#anstatus');
     go.disabled = true; go.textContent = 'Đang phân tích…';
     const t0 = Date.now(); const tick = setInterval(() => { st.textContent = `AI đang đọc và phân tích (${Math.round((Date.now() - t0) / 1000)} giây)…`; }, 1000);
