@@ -272,3 +272,69 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   .interests li { grid-template-columns: 110px 1fr 28px; }
   .map { overflow-x: auto; } .map svg { width: 680px; max-width: none; }
 }
+
+/* ---------- nhóm thu gọn ở thanh bên ---------- */
+.grp summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin: 2px 0; border-radius: 9px; color: var(--side-ink); font-size: .92rem; font-weight: 600; cursor: pointer; }
+.grp summary::-webkit-details-marker { display: none; }
+.grp summary span { flex: 1; }
+.grp summary small { color: var(--side-dim); font-weight: 400; font-size: .76rem; }
+.grp summary svg { width: 16px; height: 16px; transition: transform .15s; color: var(--side-dim); }
+.grp[open] summary svg { transform: rotate(90deg); }
+.grp summary:hover { background: rgba(255, 255, 255, .06); }
+.grp-body { padding-left: 6px; border-left: 1px solid rgba(255, 255, 255, .08); margin-left: 14px; }
+
+/* ---------- bộ lọc thời gian ---------- */
+.feed-h { flex-direction: column; align-items: stretch; }
+.period { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.period-seg { background: var(--card); }
+.period-seg button { min-width: 64px; font-weight: 500; }
+.period-nav { display: flex; align-items: center; gap: 10px; flex: 1; }
+.pn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 1.35rem; line-height: 1; color: var(--navy); display: grid; place-items: center; }
+.pn:disabled { opacity: .35; cursor: default; }
+.period-label { display: flex; flex-direction: column; min-width: 190px; text-align: center; }
+.period-label b { color: var(--navy); font-size: 1.08rem; }
+.period-label small { color: var(--muted); font-size: .8rem; }
+.today { background: var(--ice); border: 0; color: var(--navy); border-radius: 999px; padding: 6px 14px; font-size: .85rem; font-weight: 600; }
+.chips { justify-content: flex-start; }
+
+/* ---------- thẻ trong bộ não ---------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 18px; overflow-x: auto; }
+.tabs a { padding: 9px 14px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; text-decoration: none !important; }
+.tabs a.on { color: var(--navy); border-color: var(--navy); }
+.tabs small { color: var(--muted); font-weight: 400; }
+.doc-badge { display: inline-block; font-size: .72rem; font-weight: 600; color: #fff; background: var(--steel); padding: 1px 8px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+
+/* ---------- phân tích tài liệu ---------- */
+.anf { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 12px; box-shadow: var(--shadow); }
+.anf textarea { font: inherit; font-size: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; padding: 12px; resize: vertical; }
+.drop { border: 1.5px dashed var(--ice-2); border-radius: 12px; padding: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.drop.over { border-color: var(--steel); background: var(--ice); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.thumbs:empty { display: none; }
+.th { position: relative; } .th img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.th button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--deep); color: #fff; line-height: 1; }
+.row { align-items: center; }
+.docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.docs a { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; text-decoration: none !important; color: inherit; }
+.docs a:hover { border-color: var(--ice-2); }
+.docs img, .doc-ic { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; flex: none; }
+.doc-ic { display: grid; place-items: center; background: var(--ice); color: var(--steel); } .doc-ic svg { width: 28px; height: 28px; }
+.docs span { display: flex; flex-direction: column; gap: 2px; }
+.docs b { color: var(--ink); } .docs small { color: var(--muted); font-size: .8rem; } .docs em { font-style: normal; color: var(--ink-2); font-size: .88rem; }
+.doc-thumb { max-width: 100%; max-height: 320px; border-radius: 12px; border: 1px solid var(--line); margin-top: 14px; display: block; }
+.arg { margin-bottom: 14px; }
+.arg h3 { display: flex; gap: 10px; margin: 0 0 4px; font-size: 1.02rem; color: var(--ink); line-height: 1.45; }
+.arg h3 span { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: .78rem; display: grid; place-items: center; margin-top: 1px; }
+:root[data-theme=dark] .arg h3 span { color: var(--deep); }
+.arg p { margin: 0 0 0 34px !important; }
+.terms { margin: 0; display: grid; gap: 4px 0; }
+.terms dt { font-weight: 600; color: var(--navy-2); margin-top: 8px; }
+.terms dd { margin: 0; color: var(--ink-2); line-height: 1.6; }
+.crit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crit > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.crit h3 { margin: 0 0 6px; font-size: .86rem; color: var(--navy-2); }
+.crit ul { margin: 0; padding-left: 18px; font-size: .94rem; }
+.acts { margin: 0; padding-left: 20px; }
+.acts li { margin-bottom: 10px; } .acts p { margin: 2px 0 !important; } .acts small { color: var(--muted); }
+@media (max-width: 900px) { .period-nav { flex: 1 1 100%; } .period-label { flex: 1; min-width: 0; } }
+@media (max-width: 600px) { .crit { grid-template-columns: minmax(0, 1fr); } .period-seg { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); } .period-seg button { min-width: 0; } }

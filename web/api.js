@@ -118,11 +118,12 @@ export function addToBrain(a) {
 }
 export function removeFromBrain(id) { const b = getBrain(); delete b[id]; LS.set('brain', b); }
 export function setBrainNote(id, note) { const b = getBrain(); if (b[id]) { b[id].note = note; LS.set('brain', b); } }
-export function exportBrain() { return JSON.stringify({ app: 'app-news', version: 1, exported_at: new Date().toISOString(), brain: getBrain(), saved: LS.get('savedArticles', {}) }); }
+export function exportBrain() { return JSON.stringify({ app: 'app-news', version: 1, exported_at: new Date().toISOString(), brain: getBrain(), saved: LS.get('savedArticles', {}), analyses: LS.get('analyses', {}) }); }
 export function importBrain(text) {
   const d = JSON.parse(text);
   if (!d || typeof d.brain !== 'object') throw new Error('Tệp không đúng định dạng');
   LS.set('brain', { ...getBrain(), ...d.brain });
+  if (d.analyses) LS.set('analyses', { ...LS.get('analyses', {}), ...d.analyses });
   if (d.saved) LS.set('savedArticles', { ...LS.get('savedArticles', {}), ...d.saved });
   return Object.keys(d.brain).length;
 }
@@ -176,3 +177,90 @@ export async function askAI(system, history, onText) {
 }
 export function chatHistory(id) { return LS.get('chat:' + id, []); }
 export function saveChat(id, h) { LS.set('chat:' + id, h.slice(-20)); }
+
+// ---------- Phân tích tài liệu anh gửi (chữ, link, ảnh) → lưu trên máy + nối vào bộ não ----------
+export const BRANCHES = ['Kinh tế vĩ mô', 'Tài chính & đầu tư', 'Chính trị & địa chính trị', 'Chiến lược kinh doanh', 'Marketing & thương hiệu', 'Bán lẻ & thương mại điện tử', 'Công nghệ & AI', 'Ngành thể thao', 'Sản phẩm & đổi mới', 'Lãnh đạo & quản trị', 'Xã hội & lối sống'];
+export function listAnalyses() { return Object.values(LS.get('analyses', {})).sort((a, b) => b.created_at.localeCompare(a.created_at)); }
+export function getAnalysis(id) { return LS.get('analyses', {})[id]; }
+export function deleteAnalysis(id) { const m = LS.get('analyses', {}); delete m[id]; LS.set('analyses', m); removeFromBrain(id); }
+function saveAnalysis(an) {
+  const m = LS.get('analyses', {});
+  m[an.id] = an;
+  try { localStorage.setItem('bt:analyses', JSON.stringify(m)); }
+  catch { delete an.thumb; m[an.id] = an; LS.set('analyses', m); } // hết chỗ thì bỏ ảnh thu nhỏ
+  const b = getBrain();
+  b[an.id] = {
+    id: an.id, kind: 'doc', title_vi: an.title, title_en: an.title, url: an.url || '', source: an.source || 'Tài liệu của tôi', topic: '',
+    branch: BRANCHES.includes(an.branch) ? an.branch : 'Chiến lược kinh doanh', concepts: (an.concepts || []).map((c) => String(c).toLowerCase()).slice(0, 6),
+    lessons_vi: an.lessons || [], lessons_en: [], what_vi: an.summary || '', read_at: an.created_at, v: 2,
+  };
+  LS.set('brain', b);
+}
+
+const ANALYZE_PROMPT = (input) => `Bạn là chuyên gia phân tích chiến lược, làm việc cho Đức Anh: Marketing Manager tại AA Sports (đồ thể thao: bóng chuyền, cầu lông, pickleball; sản xuất, phân phối, thương mại điện tử, xây dựng cộng đồng). Anh tư duy chiến lược, logic, dựa trên dữ liệu, hay phản biện, ghét nội dung sáo rỗng.
+Nhiệm vụ: đọc tài liệu anh gửi (văn bản, đường link hoặc hình ảnh) và phân tích CHI TIẾT, CHUYÊN SÂU bằng tiếng Việt.
+Trả về DUY NHẤT một JSON hợp lệ, không kèm chữ nào khác, đúng dạng:
+{"title":"tiêu đề ngắn, rõ nội dung","source":"tác giả/nguồn nếu xác định được, không thì để trống","summary":"tóm tắt 3-4 câu: tài liệu nói gì, kết luận chính",
+"context":"2-3 câu bối cảnh: tài liệu ra đời trong hoàn cảnh nào, vì sao đáng quan tâm",
+"arguments":[{"point":"luận điểm chính","explain":"phân tích 2-4 câu: lập luận, bằng chứng, cơ chế nhân quả"}],
+"knowledge":[{"term":"khái niệm/mô hình/kiến thức nền","explain":"giải thích dễ hiểu 1-3 câu, kèm ví dụ nếu có"}],
+"data":["số liệu, dữ kiện đáng nhớ"],
+"critique":{"strengths":["điểm mạnh của lập luận/dữ liệu"],"weaknesses":["điểm yếu, giả định chưa kiểm chứng, thiên lệch"],"reliability":"đánh giá độ tin cậy 1-2 câu"},
+"lessons":["2-4 bài học khái quát, dùng được ngoài bối cảnh tài liệu"],
+"actions":[{"action":"việc nên làm cụ thể cho AA Sports hoặc cho công việc marketing của anh","how":"cách triển khai 1-2 câu","metric":"chỉ số đo hiệu quả"}],
+"questions":["1-3 câu hỏi để anh tự suy ngẫm / kiểm chứng thêm"],
+"branch":"<một trong: ${BRANCHES.join(' | ')}>","concepts":["3-5 khái niệm cốt lõi, tiếng Việt, chữ thường, tổng quát để nối với kiến thức khác"]}
+Quy tắc: 3-6 arguments, 2-5 knowledge, 2-4 actions. Bọc từ khóa quan trọng trong **hai dấu sao**. Không bịa số liệu; phần nào là suy luận của bạn thì nói rõ. Nếu không đọc được nội dung link thì nói rõ trong summary.
+--- TÀI LIỆU ---
+${input}`;
+
+function parseLoose(text) {
+  const t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  const s = t.indexOf('{');
+  try { return JSON.parse(t.slice(s, t.lastIndexOf('}') + 1)); } catch (e) {
+    let d = 0, q = false, x = false;
+    for (let i = s; i < t.length; i++) { const c = t[i]; if (q) { if (x) x = false; else if (c === '\\') x = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === '{') d++; else if (c === '}' && --d === 0) return JSON.parse(t.slice(s, i + 1)); }
+    throw new Error('AI trả kết quả không đúng định dạng, anh thử lại');
+  }
+}
+async function geminiParts(parts, { tools } = {}) {
+  let lastErr;
+  for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+    const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.4 } };
+    if (tools) body.tools = tools; else body.generationConfig.responseMimeType = 'application/json';
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey() }, body: JSON.stringify(body) });
+    if (res.ok) { const d = await res.json(); return d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || ''; }
+    lastErr = Object.assign(new Error(res.status === 400 || res.status === 403 ? 'Khóa Gemini không hợp lệ hoặc tài liệu không đọc được' : res.status === 429 ? 'Hết lượt miễn phí trong phút này, thử lại sau ít giây' : 'Gemini lỗi ' + res.status), { status: res.status });
+    if (res.status === 400 && tools) throw lastErr;
+  }
+  throw lastErr;
+}
+// input: { text, url, images: [{ mime, b64, blob }] }
+export async function analyzeDoc(input) {
+  const desc = [input.url && `Đường link: ${input.url}`, input.text && `Nội dung anh dán:\n${input.text.slice(0, 60000)}`, input.images?.length && `Kèm ${input.images.length} hình ảnh (đọc chữ, biểu đồ, số liệu trong ảnh).`].filter(Boolean).join('\n\n');
+  const prompt = ANALYZE_PROMPT(desc);
+  let raw;
+  if (geminiKey()) {
+    const parts = [{ text: prompt }, ...(input.images || []).map((im) => ({ inline_data: { mime_type: im.mime, data: im.b64 } }))];
+    try { raw = await geminiParts(parts, input.url ? { tools: [{ url_context: {} }] } : {}); }
+    catch (e) { if (input.url && e.status === 400) raw = await geminiParts([{ text: prompt + '\n(Không mở được link: phân tích dựa trên phần còn lại và nói rõ điều đó.)' }, ...parts.slice(1)]); else throw e; }
+  } else {
+    const s = await claudeSampler();
+    if (!s) throw new Error('NO_AI');
+    if (input.url && !input.text && !input.images?.length) throw new Error('Trong khung xem của Claude không mở được link. Anh dán nội dung bài hoặc ảnh chụp vào giúp em.');
+    const opts = { cache: false, modelTier: 'default' };
+    if (input.images?.length) { const lim = await s.limits?.().catch(() => null); if (lim?.images) opts.images = input.images.map((i) => i.blob); }
+    raw = (await s(prompt, opts)).text;
+  }
+  const r = parseLoose(raw);
+  const an = {
+    id: 'u' + Date.now().toString(36), created_at: new Date().toISOString(), url: input.url || '', input_kind: input.images?.length ? 'image' : input.url ? 'link' : 'text',
+    excerpt: (input.text || '').slice(0, 1500), thumb: input.thumb || '',
+    title: String(r.title || 'Tài liệu chưa đặt tên'), source: String(r.source || ''), summary: String(r.summary || ''), context: String(r.context || ''),
+    arguments: (r.arguments || []).filter((x) => x && x.point), knowledge: (r.knowledge || []).filter((x) => x && x.term), data: r.data || [],
+    critique: r.critique || {}, lessons: r.lessons || [], actions: (r.actions || []).filter((x) => x && x.action), questions: r.questions || [],
+    branch: r.branch, concepts: r.concepts || [],
+  };
+  saveAnalysis(an);
+  return an;
+}
