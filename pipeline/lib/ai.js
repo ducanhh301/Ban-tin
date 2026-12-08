@@ -46,7 +46,17 @@ async function groq(prompt) {
 
 function parse(text) {
   const t = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-  return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+  const start = t.indexOf('{');
+  try { return JSON.parse(t.slice(start, t.lastIndexOf('}') + 1)); } catch (e) {
+    // mô hình đôi khi viết thêm sau JSON: lấy đúng khối {...} đầu tiên cân ngoặc
+    let depth = 0, inStr = false, esc = false;
+    for (let i = start; i < t.length; i++) {
+      const c = t[i];
+      if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) return JSON.parse(t.slice(start, i + 1));
+    }
+    throw e;
+  }
 }
 
 export async function askJSON(prompt) {
@@ -58,7 +68,7 @@ export async function askJSON(prompt) {
 
   let lastErr;
   for (const [name, fn] of providers) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const t0 = Date.now();
         const out = parse(await fn(prompt));
@@ -68,7 +78,7 @@ export async function askJSON(prompt) {
         lastErr = e;
         console.warn(`[ai] ${name} lỗi (lần ${attempt + 1}): ${e.message}`);
         if (name === 'gemini' && e.status === 429 && /day|daily|PerDay/i.test(e.message)) { geminiDown = true; break; }
-        await sleep(e.status === 429 ? 20000 : 3000);
+        await sleep(e.status === 429 ? 20000 : e.status >= 500 ? 10000 : 3000);
       }
     }
   }
