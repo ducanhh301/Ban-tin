@@ -150,11 +150,17 @@ export function brainGraph(lang = 'vi') {
 // Trong khung xem của Claude: hỏi Claude. Trên web: dùng khóa Gemini miễn phí anh dán ở Cài đặt (chỉ lưu trên máy này).
 export const geminiKey = () => LS.get('geminiKey', '');
 export const setGeminiKey = (k) => LS.set('geminiKey', k.trim());
-let sampler;
-async function claudeSampler() {
-  if (sampler !== undefined) return sampler;
-  sampler = null;
-  try { if (window.claude?.use) sampler = await Promise.race([window.claude.use('sample'), new Promise((r) => setTimeout(() => r(null), 4000))]); } catch { sampler = null; }
+// window.claude.use('sample') có thể trả lời chậm (tới hàng chục giây): khởi động sớm, chờ đủ lâu, không ghi nhớ kết quả rỗng
+let samplerP = null, sampler = null;
+function startSampler() { if (!samplerP && window.claude?.use) samplerP = Promise.resolve(window.claude.use('sample')).catch(() => null); return samplerP; }
+startSampler();
+export const inClaudeFrame = () => !!window.claude?.use || /claude\.ai|claudeusercontent/.test(location.hostname + document.referrer);
+async function claudeSampler(waitMs = 25000) {
+  if (sampler) return sampler;
+  const p = startSampler();
+  if (!p) return null;
+  sampler = await Promise.race([p, new Promise((r) => setTimeout(() => r(null), waitMs))]);
+  if (!sampler) samplerP = null; // lần sau thử lại
   return sampler;
 }
 export async function aiAvailable() { return !!(geminiKey() || (await claudeSampler())); }
@@ -247,11 +253,16 @@ export async function analyzeDoc(input) {
   } else {
     const s = await claudeSampler();
     if (!s) throw new Error('NO_AI');
-    if (input.url && !input.text && !input.images?.length) throw new Error('Trong khung xem của Claude không mở được link. Anh dán nội dung bài hoặc ảnh chụp vào giúp em.');
+    if (input.url && !input.text && !input.images?.length) throw Object.assign(new Error('LINK_IN_CLAUDE'), { code: 'LINK_IN_CLAUDE' });
     const opts = { cache: false, modelTier: 'default' };
-    if (input.images?.length) { const lim = await s.limits?.().catch(() => null); if (lim?.images) opts.images = input.images.map((i) => i.blob); }
+    if (input.images?.length) {
+      let lim = null; try { lim = await s.limits(); } catch {}
+      if (!lim?.images) throw new Error('Khung xem này chưa cho gửi ảnh tới AI. Anh mở bản web (Cài đặt có link) để phân tích ảnh.');
+      opts.images = input.images.map((i) => i.blob);
+    }
     raw = (await s(prompt, opts)).text;
   }
+  if (!String(raw || '').trim()) throw new Error('AI không trả kết quả. Nếu là link, có thể trang chặn truy cập: anh dán nội dung hoặc ảnh chụp bài.');
   const r = parseLoose(raw);
   const an = {
     id: 'u' + Date.now().toString(36), created_at: new Date().toISOString(), url: input.url || '', input_kind: input.images?.length ? 'image' : input.url ? 'link' : 'text',

@@ -36,6 +36,7 @@ async function fetchFeeds(feeds) {
         snippet: stripHtml(it.contentSnippet || it.content || it.summary || '').slice(0, 600),
         published_at: published ? new Date(published).toISOString() : null,
         follow: f.follow,
+        vn: !!f.vn,
       });
     }
   });
@@ -55,9 +56,10 @@ export async function collect() {
   const feeds = [...SOURCES, ...FOLLOWS.map(followFeed)];
   const byId = new Map();
   for (const it of await fetchFeeds(feeds)) if (!byId.has(it.id) && !seen[it.id]) byId.set(it.id, it);
-  let items = [...byId.values()]
-    .sort((a, b) => Date.parse(b.published_at || 0) - Date.parse(a.published_at || 0))
-    .slice(0, MAX_NEW_PER_RUN);
+  const fresh = [...byId.values()].sort((a, b) => Date.parse(b.published_at || 0) - Date.parse(a.published_at || 0));
+  // giữ chỗ cho tin Việt Nam để không bị tin quốc tế lấn hết
+  const vnPick = fresh.filter((i) => i.vn).slice(0, Math.round(MAX_NEW_PER_RUN * 0.35));
+  let items = [...vnPick, ...fresh.filter((i) => !vnPick.includes(i))].slice(0, MAX_NEW_PER_RUN);
   console.log(`[collect] ${items.length} tin mới`);
 
   const recent = articles.filter((a) => now - Date.parse(a.created_at) < 48 * 3600e3);
@@ -75,6 +77,7 @@ export async function collect() {
         it.topic = normTopic(r.topic);
         it.importance = normImportance(r.importance);
         it.cluster = String(r.cluster || '').slice(0, 80);
+        it.vn = it.vn || r.vn === true;
         it.keywords = (r.keywords || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean).slice(0, 6);
       }
     } catch (e) {
@@ -101,7 +104,10 @@ export async function collect() {
       continue;
     }
     if (!worth) { seen[it.id] = now; continue; }
+    const vnCount = toSummarize.filter((x) => x.vn).length, intlCount = toSummarize.length - vnCount;
+    const VN_SLOTS = Math.round(MAX_SUMMARIES_PER_RUN * 0.35);
     if (toSummarize.length >= MAX_SUMMARIES_PER_RUN) continue; // để lần sau
+    if (!it.vn && intlCount >= MAX_SUMMARIES_PER_RUN - VN_SLOTS && items.some((x) => x.vn && x.importance >= 3 && !toSummarize.includes(x) && !seen[x.id])) continue; // chừa chỗ cho tin Việt Nam
     toSummarize.push(it);
     pool.push(it);
   }

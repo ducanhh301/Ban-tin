@@ -26,6 +26,8 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const hl = (s = '') => esc(s).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>');
 const plain = (s = '') => String(s).replace(/\*\*/g, '');
 const enc = encodeURIComponent;
+// viết hoa chữ cái đầu khi hiển thị (khái niệm, từ khóa lưu chữ thường)
+const cap = (x = '') => { const v = String(x); return v ? v[0].toLocaleUpperCase('vi') + v.slice(1) : v; };
 function summary(a) {
   const s = (state.lang === 'en' ? a.summary_en : a.summary_vi) || a.summary_vi || {};
   return {
@@ -41,6 +43,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const dayLabel = (v) => `${(state.lang === 'en' ? DAYS_EN : DAYS_VI)[v.dow]}, ${pad(v.d)}/${pad(v.m)}/${v.y}`;
 const dayTag = (v) => `${state.lang === 'en' ? DAYS_EN[v.dow].slice(0, 3) : DAYS_SHORT[v.dow]} · ${pad(v.d)}/${pad(v.m)}/${v.y}`;
 const stamp = (a) => a.published_at || a.created_at;
+const isVN = (a) => (a.vn !== undefined ? !!a.vn : /vnexpress(?! thế giới)|cafef|tuổi trẻ|thanh niên|vneconomy|đầu tư|vietnamplus/i.test(a.source || ''));
 function ago(iso) {
   if (!iso) return '';
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -140,11 +143,10 @@ async function renderSide(active) {
   const m = await api.meta();
   const open = JSON.parse(localStorage.getItem('sideOpen') || '{}');
   // nhóm thu gọn: bấm tiêu đề mới sổ xuống (tự mở khi đang xem mục bên trong)
-  const group = (id, label, inner, forceOpen, n) => `<details class="side-sec grp" data-g="${id}" ${open[id] || forceOpen ? 'open' : ''}><summary><span>${label}</span><small>${n || ''}</small><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="grp-body">${inner}</div></details>`;
-  const link = (href, key, label, n, ic = '') => `<a href="${href}" class="nav ${active === key ? 'on' : ''}">${ic}<span>${label}</span>${n !== undefined && n !== '' ? `<small>${n}</small>` : ''}</a>`;
+  const group = (id, label, inner, forceOpen, n) => `<details class="side-sec grp" data-g="${id}" ${open[id] || forceOpen ? 'open' : ''}><summary><span>${label}</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="grp-body">${inner}</div></details>`;
+  const link = (href, key, label, n, ic = '') => `<a href="${href}" class="nav ${active === key ? 'on' : ''}">${ic}<span>${label}</span></a>`;
   $('#side').innerHTML = `
     <a href="#/" class="side-brand"><span class="logo">AN</span><span><b>App news</b><small>${m.updated_at ? (state.lang === 'en' ? 'Updated ' : 'Cập nhật ') + ago(m.updated_at) : ''}</small></span></a>
-    <form class="side-search" id="sq"><input name="q" type="search" placeholder="${t('searchPh')}" aria-label="Tìm" /></form>
     <div class="side-sec"><h4>${t('reading')}</h4>
       ${link('#/', 'feed', t('feed'), today ? `+${today}` : '', icon.feed)}
       ${link('#/saved', 'saved', t('savedT'), saved.length || '', icon.saved)}
@@ -152,14 +154,12 @@ async function renderSide(active) {
     ${group('topics', t('topics'), Object.keys(TOPICS).map((k) => link(`#/t/${k}`, 't:' + k, TOPICS[k][state.lang], counts[k] || 0, `<i class="dot t-${k}"></i>`)).join(''), active.startsWith('t:'), all.length)}
     <div class="side-sec"><h4>${t('knowledge')}</h4>
       ${link('#/brain', 'brain', t('brain'), g.items.length || '', icon.brain)}
-      ${link('#/analyze', 'analyze', state.lang === 'en' ? 'Analyze a document' : 'Phân tích tài liệu', api.listAnalyses().length || '', icon.doc)}
     </div>
-    ${group('follows', t('follows'), follows.map((f) => link(`#/f/${enc(f.label)}`, 'f:' + f.label, esc(f.label), '', '<i class="at">@</i>')).join('') + link('#/follows', 'follows', state.lang === 'en' ? 'Manage' : 'Quản lý theo dõi', '', icon.follow), active.startsWith('f:') || active === 'follows', follows.length)}
+    ${group('follows', t('follows'), follows.map((f) => link(`#/f/${enc(f.label)}`, 'f:' + f.label, esc(cap(f.label)), '', '<i class="at">@</i>')).join('') + link('#/follows', 'follows', state.lang === 'en' ? 'Manage' : 'Quản lý theo dõi', '', icon.follow), active.startsWith('f:') || active === 'follows', follows.length)}
     <div class="side-foot">
       ${link('#/settings', 'settings', t('settings'), '', icon.settings)}
       <button class="side-lang">${state.lang === 'vi' ? 'English' : 'Tiếng Việt'}</button>
     </div>`;
-  $('#sq').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/search/${enc(q)}`; });
   $('#side .side-lang').addEventListener('click', switchLang);
   $('#side').querySelectorAll('details.grp').forEach((d) => d.addEventListener('toggle', () => { const o = JSON.parse(localStorage.getItem('sideOpen') || '{}'); o[d.dataset.g] = d.open; localStorage.setItem('sideOpen', JSON.stringify(o)); }));
 }
@@ -172,7 +172,7 @@ function itemHTML(a) {
   return `<li class="item${state.readSet.has(a.id) ? ' done' : ''}" data-id="${a.id}">
     <button class="check" aria-label="Đánh dấu đã đọc"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <div class="item-main">
-      <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(f)}</span>`).join('')}<span class="date-tag">${dayTag(v)}</span></div>
+      <div class="item-meta">${topicTag(a.topic)}${isVN(a) ? '<span class="vn-tag">Việt Nam</span>' : ''}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(cap(f))}</span>`).join('')}<span class="date-tag">${dayTag(v)}</span></div>
       <a class="item-body" href="#/a/${a.id}">
         <h3>${esc(title(a))}</h3>
         ${s.what ? `<p class="lead">${esc(plain(s.what))}</p>` : ''}
@@ -249,9 +249,11 @@ async function renderFeed(topic) {
   }
   const r = periodRange(state.period, state.anchor);
   const inRange = every.filter((a) => { const k = vnDate(stamp(a)).key; return k >= r.from && k <= r.to; });
-  const shown = inRange.filter((a) => !topic || a.topic === topic);
+  if (!state.region) state.region = localStorage.getItem('region') || 'all';
+  const inRegion = inRange.filter((a) => state.region === 'all' || (state.region === 'vn') === isVN(a));
+  const shown = inRegion.filter((a) => !topic || a.topic === topic);
   const counts = {};
-  inRange.forEach((a) => (counts[a.topic] = (counts[a.topic] || 0) + 1));
+  inRegion.forEach((a) => (counts[a.topic] = (counts[a.topic] || 0) + 1));
   const read = shown.filter((a) => state.readSet.has(a.id)).length;
   const hot = shown.filter((a) => a.importance >= 4).length;
   const oldest = every.map((a) => vnDate(stamp(a)).key).sort()[0] || todayKey();
@@ -269,12 +271,14 @@ async function renderFeed(topic) {
         </div>
       </div>
       <nav class="chips" aria-label="${t('topics')}">
-        <a class="chip ${!topic ? 'on' : ''}" href="#/">${t('all')} <small>${inRange.length}</small></a>
+        <span class="seg region">${[['all', en ? 'All' : 'Tất cả'], ['vn', 'Việt Nam'], ['intl', en ? 'World' : 'Quốc tế']].map(([k, v]) => `<button data-r="${k}" class="${state.region === k ? 'on' : ''}">${v}</button>`).join('')}</span>
+        <a class="chip ${!topic ? 'on' : ''}" href="#/">${en ? 'All topics' : 'Mọi chủ đề'} <small>${inRegion.length}</small></a>
         ${Object.keys(TOPICS).filter((k) => counts[k] || topic === k).map((k) => `<a class="chip c-${k} ${topic === k ? 'on' : ''}" href="#/t/${k}">${TOPICS[k][state.lang]} <small>${counts[k] || 0}</small></a>`).join('')}
       </nav>
     </header>
     ${shown.length ? await groupedList(shown, { headers: state.period !== 'day' }) : `<div class="empty">${en ? 'No stories in this period.' : 'Không có tin trong khoảng này.'}${r.isCurrent ? '' : `<br><button class="btn ghost" id="today2">${en ? 'Back to today' : 'Về hôm nay'}</button>`}</div>`}`;
   const rerender = () => { state.limit = 60; renderFeed(topic); };
+  view.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => { state.region = b.dataset.r; localStorage.setItem('region', state.region); rerender(); }));
   view.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { state.period = b.dataset.p; localStorage.setItem('period', state.period); rerender(); }));
   $('#prev')?.addEventListener('click', () => { state.anchor = shiftAnchor(state.period, r.from, -1); rerender(); });
   $('#next')?.addEventListener('click', () => { state.anchor = shiftAnchor(state.period, r.to, 1); rerender(); });
@@ -313,7 +317,7 @@ async function renderArticle(id) {
     <div class="detail-wrap">
     <article class="detail">
       <button class="back" id="back">← ${t('back')}</button>
-      <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(f)}</span>`).join('')}<span class="date-tag">${dayTag(v)} · ${pad(v.hh)}:${pad(v.mm)}</span></div>
+      <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(cap(f))}</span>`).join('')}<span class="date-tag">${dayTag(v)} · ${pad(v.hh)}:${pad(v.mm)}</span></div>
       <h1>${esc(title(a))}</h1>
       <div class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ` : ''}${srcs.map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)).join(', ')}</div>
       ${s.what ? `<p class="standfirst">${hl(s.what)}</p>` : ''}
@@ -326,14 +330,14 @@ async function renderArticle(id) {
       ${s.details.length ? `<section class="blk b-det"><h2>${t('details')}</h2><ul>${s.details.map((p) => `<li>${hl(p)}</li>`).join('')}</ul></section>` : ''}
       <section class="kn"><h2>${t('branch')}</h2>
         <a class="kn-branch" href="#/brain/b/${enc(k.branch)}">${esc(k.branch)}</a>
-        ${k.concepts.map((c) => `<a class="kn-c" href="#/brain/c/${enc(c)}">${esc(c)}</a>`).join('')}
+        ${k.concepts.map((c) => `<a class="kn-c" href="#/brain/c/${enc(c)}">${esc(cap(c))}</a>`).join('')}
       </section>
       <div class="actions">
         <button id="save" class="btn ${isSaved ? 'on' : ''}">${isSaved ? '★ ' + t('saved') : '☆ ' + t('save')}</button>
         ${voteBtns(id)}
         <a class="btn ghost" href="${esc(a.url)}" target="_blank" rel="noopener">${t('original')} ↗</a>
       </div>
-      ${a.keywords?.length ? `<div class="kw">${a.keywords.map((x) => `<button class="kwb" data-k="${esc(x)}" title="Theo dõi">#${esc(x)}</button>`).join('')}</div>` : ''}
+      ${a.keywords?.length ? `<div class="kw">${a.keywords.map((x) => `<button class="kwb" data-k="${esc(x)}" title="Theo dõi">#${esc(cap(x))}</button>`).join('')}</div>` : ''}
       ${state.lang === 'vi' ? `<details class="orig"><summary>Tiêu đề gốc</summary>${esc(a.title_orig)}</details>` : ''}
     </article>
     <aside class="chat" id="chat"></aside>
@@ -459,7 +463,7 @@ function brainMap(g) {
   for (const p of pts) for (const [br, w] of p.c.branches) { const b = bpos.get(br); lines += `<line x1="${b.x.toFixed(1)}" y1="${b.y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" class="e-b" stroke-width="${Math.min(3, 0.8 + w * 0.5)}"/>`; }
   for (const [key, w] of g.pairs) { const [a1, b1] = key.split('|'); const p = cpos.get(a1), q = cpos.get(b1); if (p && q) lines += `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" class="e-c" stroke-width="${Math.min(2.5, 0.6 + w * 0.4)}"/>`; }
   const r = (c) => 4 + Math.min(8, c.items.length * 1.6);
-  const cnodes = pts.map((p) => `<a href="#/brain/c/${enc(p.c.name)}"><g class="n-c${p.c.branches.size > 1 ? ' bridge' : ''}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r(p.c)}"/><text x="${p.x.toFixed(1)}" y="${(p.y - 6 - r(p.c)).toFixed(1)}">${esc(p.c.name)}</text></g></a>`).join('');
+  const cnodes = pts.map((p) => `<a href="#/brain/c/${enc(p.c.name)}"><g class="n-c${p.c.branches.size > 1 ? ' bridge' : ''}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r(p.c)}"/><text x="${p.x.toFixed(1)}" y="${(p.y - 6 - r(p.c)).toFixed(1)}">${esc(cap(p.c.name))}</text></g></a>`).join('');
   const bnodes = [...bpos.values()].map((p) => { const label = `${p.b.name} · ${p.b.items.length}`; const w = Math.max(110, label.length * 7.4 + 24); return `<a href="#/brain/b/${enc(p.b.name)}"><g class="n-b"><rect x="${(p.x - w / 2).toFixed(1)}" y="${(p.y - 15).toFixed(1)}" width="${w.toFixed(1)}" height="30" rx="15"/><text x="${p.x.toFixed(1)}" y="${(p.y + 4.5).toFixed(1)}">${esc(label)}</text></g></a>`; }).join('');
   return `<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bản đồ tri thức">${lines}${cnodes}${bnodes}</svg><p class="map-key"><span class="k-b"></span>Nhánh kiến thức <span class="k-c"></span>Khái niệm <span class="k-x"></span>Điểm nối nhiều nhánh</p></div>`;
 }
@@ -478,18 +482,12 @@ async function renderBrain() {
   view.innerHTML = `
     <header class="page-h"><h1>${t('brain')}</h1><p>Mỗi bài anh đọc và mỗi tài liệu anh gửi phân tích được xếp vào nhánh kiến thức, gắn khái niệm và giữ bài học. Khái niệm xuất hiện ở nhiều nhánh là <b>điểm nối</b> giữa các mảng kiến thức.</p></header>
     ${brainTabs('map')}
-    <div class="stats">
-      <div><b>${g.items.length}</b><span>bài và tài liệu</span></div>
-      <div><b>${g.branches.size}</b><span>nhánh kiến thức</span></div>
-      <div><b>${g.concepts.size}</b><span>khái niệm</span></div>
-      <div><b>${g.lessons.length}</b><span>bài học</span></div>
-    </div>
     ${brainMap(g)}
-    ${bridges.length ? `<section class="sec"><h2>Điểm nối giữa các nhánh</h2><div class="bridges">${bridges.slice(0, 12).map((c) => `<a href="#/brain/c/${enc(c.name)}" class="bridge-c"><b>${esc(c.name)}</b><small>${[...c.branches.keys()].map(esc).join(' ↔ ')}</small></a>`).join('')}</div></section>` : ''}
+    ${bridges.length ? `<section class="sec"><h2>Điểm nối giữa các nhánh</h2><div class="bridges">${bridges.slice(0, 12).map((c) => `<a href="#/brain/c/${enc(c.name)}" class="bridge-c"><b>${esc(cap(c.name))}</b><small>${[...c.branches.keys()].map(esc).join(' ↔ ')}</small></a>`).join('')}</div></section>` : ''}
     <section class="sec"><h2>Các nhánh kiến thức</h2><div class="branches">
       ${[...g.branches.values()].sort((a, b) => b.items.length - a.items.length).map((b) => {
         const nl = b.items.reduce((s, it) => s + it.lessons_vi.length, 0);
-        return `<a class="branch" href="#/brain/b/${enc(b.name)}"><h3>${esc(b.name)}</h3><p>${b.items.length} bài · ${nl} bài học</p><div>${[...b.concepts.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c]) => `<span class="kn-c">${esc(c)}</span>`).join('')}</div></a>`;
+        return `<a class="branch" href="#/brain/b/${enc(b.name)}"><h3>${esc(b.name)}</h3><p>${b.items.length} bài · ${nl} bài học</p><div>${[...b.concepts.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c]) => `<span class="kn-c">${esc(cap(c))}</span>`).join('')}</div></a>`;
       }).join('')}
     </div></section>
     <section class="sec"><h2>Bài học mới nhất <a class="link" href="#/brain/lessons">Xem tất cả ${g.lessons.length}</a></h2><ul class="lessons">${g.lessons.slice(0, 6).map(lessonHTML).join('') || '<li class="muted">Bài học xuất hiện khi bài được viết bản đủ cấu trúc.</li>'}</ul></section>
@@ -502,23 +500,23 @@ async function renderBrain() {
 async function renderBranch(name) {
   const g = api.brainGraph(state.lang);
   const b = g.branches.get(name);
-  if (!b) { view.innerHTML = `<header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(name)}</h1></header><div class="empty">Chưa có bài nào trong nhánh này.</div>`; return; }
+  if (!b) { view.innerHTML = `<header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(cap(name))}</h1></header><div class="empty">Chưa có bài nào trong nhánh này.</div>`; return; }
   const lessons = g.lessons.filter((l) => l.item.branch === name);
   const linked = new Map();
   for (const [c] of b.concepts) for (const [br, w] of g.concepts.get(c).branches) if (br !== name) linked.set(br, (linked.get(br) || 0) + w);
   view.innerHTML = `
     <header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(name)}</h1><p>${b.items.length} bài · ${b.concepts.size} khái niệm · ${lessons.length} bài học</p></header>
-    <section class="sec"><h2>Khái niệm</h2><div class="cloud">${[...b.concepts.entries()].sort((x, y) => y[1] - x[1]).map(([c, n]) => `<a class="kn-c" href="#/brain/c/${enc(c)}">${esc(c)} <small>${n}</small></a>`).join('')}</div></section>
+    <section class="sec"><h2>Khái niệm</h2><div class="cloud">${[...b.concepts.entries()].sort((x, y) => y[1] - x[1]).map(([c, n]) => `<a class="kn-c" href="#/brain/c/${enc(c)}">${esc(cap(c))} <small>${n}</small></a>`).join('')}</div></section>
     ${linked.size ? `<section class="sec"><h2>Nối với nhánh khác</h2><div class="cloud">${[...linked.entries()].sort((x, y) => y[1] - x[1]).map(([br, n]) => `<a class="kn-branch" href="#/brain/b/${enc(br)}">${esc(br)} <small>${n}</small></a>`).join('')}</div></section>` : ''}
     <section class="sec"><h2>Bài học</h2><ul class="lessons">${lessons.map(lessonHTML).join('') || '<li class="muted">Chưa có bài học.</li>'}</ul></section>
-    <section class="sec"><h2>Bài đã đọc</h2><ul class="reads">${b.items.map((it) => `<li><a href="${brainHref(it)}">${it.kind === 'doc' ? '<span class="doc-badge">Tài liệu</span>' : ''}${brainTitle(it)}</a><span class="muted"> · ${it.concepts.map(esc).join(', ')}</span></li>`).join('')}</ul></section>`;
+    <section class="sec"><h2>Bài đã đọc</h2><ul class="reads">${b.items.map((it) => `<li><a href="${brainHref(it)}">${it.kind === 'doc' ? '<span class="doc-badge">Tài liệu</span>' : ''}${brainTitle(it)}</a><span class="muted"> · ${it.concepts.map((c) => esc(cap(c))).join(', ')}</span></li>`).join('')}</ul></section>`;
 }
 async function renderConcept(name) {
   const g = api.brainGraph(state.lang);
   const c = g.concepts.get(name);
   const others = (await api.allArticles()).filter((a) => !(c && c.items.some((it) => it.id === a.id)) && api.knowledgeOf(a).concepts.includes(name)).slice(0, 8);
   if (!c) {
-    view.innerHTML = `<header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(name)}</h1><p>Chưa có bài đã đọc nào gắn khái niệm này. Bài vào bộ não khi anh mở đọc.</p></header>${others.length ? `<ul class="list">${others.map(itemHTML).join('')}</ul>` : ''}`;
+    view.innerHTML = `<header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(cap(name))}</h1><p>Chưa có bài đã đọc nào gắn khái niệm này. Bài vào bộ não khi anh mở đọc.</p></header>${others.length ? `<ul class="list">${others.map(itemHTML).join('')}</ul>` : ''}`;
     bindList(view);
     return;
   }
@@ -526,9 +524,9 @@ async function renderConcept(name) {
   for (const [key, w] of g.pairs) { const [x, y] = key.split('|'); if (x === name) related.set(y, w); else if (y === name) related.set(x, w); }
   const lessons = g.lessons.filter((l) => l.item.concepts.includes(name));
   view.innerHTML = `
-    <header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(name)}</h1><p>Xuất hiện trong ${c.items.length} bài đã đọc, thuộc ${[...c.branches.keys()].map((b) => `<a href="#/brain/b/${enc(b)}">${esc(b)}</a>`).join(', ')}.</p></header>
-    ${related.size ? `<section class="sec"><h2>Khái niệm liên quan</h2><div class="cloud">${[...related.entries()].sort((x, y) => y[1] - x[1]).map(([r, n]) => `<a class="kn-c" href="#/brain/c/${enc(r)}">${esc(r)} <small>${n}</small></a>`).join('')}</div></section>` : ''}
-    <section class="sec"><h2>Bài học về "${esc(name)}"</h2><ul class="lessons">${lessons.map(lessonHTML).join('') || '<li class="muted">Chưa có bài học.</li>'}</ul></section>
+    <header class="page-h"><a class="back" href="#/brain">← ${t('brain')}</a><h1>${esc(cap(name))}</h1><p>Xuất hiện trong ${c.items.length} bài đã đọc, thuộc ${[...c.branches.keys()].map((b) => `<a href="#/brain/b/${enc(b)}">${esc(b)}</a>`).join(', ')}.</p></header>
+    ${related.size ? `<section class="sec"><h2>Khái niệm liên quan</h2><div class="cloud">${[...related.entries()].sort((x, y) => y[1] - x[1]).map(([r, n]) => `<a class="kn-c" href="#/brain/c/${enc(r)}">${esc(cap(r))} <small>${n}</small></a>`).join('')}</div></section>` : ''}
+    <section class="sec"><h2>Bài học về "${esc(cap(name))}"</h2><ul class="lessons">${lessons.map(lessonHTML).join('') || '<li class="muted">Chưa có bài học.</li>'}</ul></section>
     <section class="sec"><h2>Bài đã đọc</h2><ul class="reads">${c.items.map((it) => `<li><a href="${brainHref(it)}">${it.kind === 'doc' ? '<span class="doc-badge">Tài liệu</span>' : ''}${brainTitle(it)}</a><span class="muted"> · ${esc(it.branch)}</span></li>`).join('')}</ul></section>
     ${others.length ? `<section class="sec"><h2>Tin mới cùng khái niệm, chưa đọc</h2><ul class="list">${others.map(itemHTML).join('')}</ul></section>` : ''}`;
   bindList(view);
@@ -536,7 +534,7 @@ async function renderConcept(name) {
 function brainTabs(on) {
   const g = api.brainGraph(state.lang);
   const docs = api.listAnalyses().length;
-  return `<nav class="tabs"><a href="#/brain" class="${on === 'map' ? 'on' : ''}">Bản đồ tri thức</a><a href="#/brain/lessons" class="${on === 'lessons' ? 'on' : ''}">Bài học <small>${g.lessons.length}</small></a><a href="#/analyze" class="${on === 'docs' ? 'on' : ''}">Tài liệu phân tích <small>${docs}</small></a></nav>`;
+  return `<nav class="tabs"><a href="#/brain" class="${on === 'map' ? 'on' : ''}">Bản đồ tri thức</a><a href="#/brain/lessons" class="${on === 'lessons' ? 'on' : ''}">Bài học</a><a href="#/analyze" class="${on === 'docs' ? 'on' : ''}">Phân tích tài liệu</a></nav>`;
 }
 async function renderLessons() {
   const g = api.brainGraph(state.lang);
@@ -571,8 +569,9 @@ async function renderAnalyze() {
     ${brainTabs('docs')}
     <form id="anf" class="anf">
       <textarea name="q" rows="6" placeholder="Dán link (https://…) hoặc dán nội dung bài viết vào đây. Có thể dán ảnh trực tiếp (Ctrl+V)."></textarea>
-      <div class="drop" id="drop"><input id="files" type="file" accept="image/*" multiple hidden /><button type="button" class="btn ghost" id="pick">＋ Thêm ảnh</button><span class="muted small">hoặc kéo thả ảnh vào đây · tối đa 6 ảnh</span><div class="thumbs" id="thumbs"></div></div>
+      <div class="drop" id="drop"><label class="btn ghost" for="files">＋ Thêm ảnh<input id="files" type="file" accept="image/*" multiple class="vh" /></label><span class="muted small">hoặc kéo thả ảnh vào đây · tối đa 6 ảnh</span><div class="thumbs" id="thumbs"></div></div>
       <div class="row"><button class="btn" id="go">Phân tích chuyên sâu</button><span id="anstatus" class="muted small"></span></div>
+      <p class="anerr" id="anerr" hidden></p>
     </form>
     <section class="sec"><h2>Đã phân tích <small class="muted">${list.length}</small></h2>
       ${list.length ? `<ul class="docs">${list.map((d) => `<li><a href="#/an/${d.id}">${d.thumb ? `<img src="${d.thumb}" alt="" />` : `<span class="doc-ic">${icon.doc}</span>`}<span><b>${esc(d.title)}</b><small>${esc(d.branch || '')} · ${dayTag(vnDate(d.created_at))}${d.url ? ' · link' : ''}</small><em>${esc(plain(d.summary)).slice(0, 160)}</em></span></a></li>`).join('')}</ul>` : '<p class="muted">Chưa có tài liệu nào.</p>'}
@@ -580,8 +579,7 @@ async function renderAnalyze() {
   const thumbs = $('#thumbs');
   const drawThumbs = () => { thumbs.innerHTML = imgs.map((im, i) => `<span class="th"><img src="${im.thumb}" alt="" /><button type="button" data-i="${i}" aria-label="Bỏ ảnh">×</button></span>`).join(''); thumbs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { imgs.splice(Number(b.dataset.i), 1); drawThumbs(); })); };
   const addFiles = async (files) => { for (const f of [...files].filter((f) => f.type.startsWith('image/')).slice(0, 6 - imgs.length)) { try { imgs.push(await fileToImage(f)); } catch (e) { toast(e.message); } } drawThumbs(); };
-  $('#pick').addEventListener('click', () => $('#files').click());
-  $('#files').addEventListener('change', (e) => addFiles(e.target.files));
+  $('#files').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   const drop = $('#drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -590,8 +588,10 @@ async function renderAnalyze() {
   $('#anf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = e.target.q.value.trim();
+    $('#anerr').hidden = true;
     if (!q && !imgs.length) return toast('Anh dán link, nội dung hoặc thêm ảnh');
-    if (!(await api.aiAvailable())) return keySetup(view.querySelector('#anf'), () => $('#go').click());
+    $('#anstatus').textContent = 'Đang kết nối AI…';
+    if (!(await api.aiAvailable())) { $('#anstatus').textContent = ''; return keySetup(view.querySelector('#anf'), () => $('#go').click()); }
     const firstLine = q.split(/\s+/)[0] || '';
     const input = { url: isUrl(firstLine) ? firstLine : '', text: isUrl(firstLine) ? q.slice(firstLine.length).trim() : q, images: imgs, thumb: imgs[0]?.thumb || '' };
     const go = $('#go'), st = $('#anstatus');
@@ -602,8 +602,13 @@ async function renderAnalyze() {
       toast('Đã phân tích và lưu vào bộ não');
       location.hash = '#/an/' + an.id;
     } catch (err) {
-      toast(err.message === 'NO_AI' ? 'Chưa bật AI' : err.message);
+      clearInterval(tick);
       go.disabled = false; go.textContent = 'Phân tích chuyên sâu'; st.textContent = '';
+      const web = 'https://ducanhh301.github.io/Ban-tin/#/analyze';
+      const msg = err.code === 'LINK_IN_CLAUDE'
+        ? `Khung xem trong Claude không được phép mở trang web bên ngoài nên không đọc được link. Anh chọn một trong hai cách: <b>dán nội dung bài</b> (hoặc ảnh chụp bài) vào ô trên, hoặc mở <a href="${web}" target="_blank" rel="noopener">App news bản web</a> để phân tích thẳng từ link.`
+        : err.message === 'NO_AI' ? 'Chưa bật AI: dán khóa Gemini ở Cài đặt.' : esc(err.message);
+      $('#anerr').innerHTML = msg; $('#anerr').hidden = false;
     } finally { clearInterval(tick); }
   });
 }
@@ -637,7 +642,7 @@ async function renderAnalysis(id) {
       ${d.lessons.length ? `<section class="call b-lesson"><h2>${icon.lesson}Bài học rút ra</h2><ol>${d.lessons.map((p) => `<li>${hl(p)}</li>`).join('')}</ol><p class="mini-note">◆ Đã lưu vào bộ não tri thức</p></section>` : ''}
       ${d.actions.length ? `<section class="call b-why"><h2>Lời khuyên áp dụng</h2><ol class="acts">${d.actions.map((x) => `<li><b>${hl(x.action)}</b>${x.how ? `<p>${hl(x.how)}</p>` : ''}${x.metric ? `<small>Đo bằng: ${hl(x.metric)}</small>` : ''}</li>`).join('')}</ol></section>` : ''}
       ${d.questions.length ? `<section class="blk"><h2>Câu hỏi để suy ngẫm</h2><ul>${d.questions.map((x) => `<li>${hl(x)}</li>`).join('')}</ul></section>` : ''}
-      <section class="kn"><h2>${t('branch')}</h2>${d.branch ? `<a class="kn-branch" href="#/brain/b/${enc(d.branch)}">${esc(d.branch)}</a>` : ''}${(d.concepts || []).map((c) => `<a class="kn-c" href="#/brain/c/${enc(String(c).toLowerCase())}">${esc(c)}</a>`).join('')}</section>
+      <section class="kn"><h2>${t('branch')}</h2>${d.branch ? `<a class="kn-branch" href="#/brain/b/${enc(d.branch)}">${esc(d.branch)}</a>` : ''}${(d.concepts || []).map((c) => `<a class="kn-c" href="#/brain/c/${enc(String(c).toLowerCase())}">${esc(cap(c))}</a>`).join('')}</section>
       <div class="actions"><a class="btn ghost" href="#/brain">Xem trong bộ não</a><button class="btn ghost" id="del">Xóa tài liệu</button></div>
     </article>
     <aside class="chat" id="chat"></aside>
@@ -667,11 +672,11 @@ async function renderFollows() {
   view.innerHTML = `
     <header class="page-h"><h1>Theo dõi</h1><p>Người, tổ chức, từ khóa anh muốn bám sát. App tự gom tin và gắn nhãn @.</p></header>
     <form id="addf" class="addf"><input name="label" placeholder="Thêm: Elon Musk, Yonex, lãi suất…" required /><button class="btn">Thêm</button></form>
-    <ul class="follows">${follows.map((f) => `<li><a href="#/f/${enc(f.label)}">@${esc(f.label)}</a>${f.server ? '<span class="muted small">tự tìm tin</span>' : `<button data-id="${f.id}" aria-label="Bỏ theo dõi">×</button>`}</li>`).join('') || '<li class="muted">Chưa theo dõi ai.</li>'}</ul>
+    <ul class="follows">${follows.map((f) => `<li><a href="#/f/${enc(f.label)}">@${esc(cap(f.label))}</a>${f.server ? '<span class="muted small">tự tìm tin</span>' : `<button data-id="${f.id}" aria-label="Bỏ theo dõi">×</button>`}</li>`).join('') || '<li class="muted">Chưa theo dõi ai.</li>'}</ul>
     <p class="muted small">Mục "tự tìm tin" được hệ thống tìm riêng mỗi giờ. Mục anh thêm ở đây dùng để lọc trong tin đã có.</p>
     <header class="page-h sub"><h2>Anh đang quan tâm</h2><p>Học từ bài anh mở, đọc lâu, lưu và 👍/👎. Tin khớp các từ khóa này được đẩy lên đầu.</p></header>
-    <ul class="interests">${top.map(([k, v]) => `<li><span class="ik">${esc(k)}</span><span class="ibar"><i style="width:${(v / max) * 100}%"></i></span><button data-k="${esc(k)}" title="Tắt từ khóa">×</button></li>`).join('') || '<li class="muted">Đọc thêm vài bài để app học sở thích của anh.</li>'}</ul>
-    ${muted.length ? `<p class="muted small">Đã tắt: ${muted.map((m) => `<button class="unmute" data-k="${esc(m)}">${esc(m)} ↺</button>`).join(' ')}</p>` : ''}`;
+    <ul class="interests">${top.map(([k, v]) => `<li><span class="ik">${esc(cap(k))}</span><span class="ibar"><i style="width:${(v / max) * 100}%"></i></span><button data-k="${esc(k)}" title="Tắt từ khóa">×</button></li>`).join('') || '<li class="muted">Đọc thêm vài bài để app học sở thích của anh.</li>'}</ul>
+    ${muted.length ? `<p class="muted small">Đã tắt: ${muted.map((m) => `<button class="unmute" data-k="${esc(m)}">${esc(cap(m))} ↺</button>`).join(' ')}</p>` : ''}`;
   $('#addf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const label = e.target.label.value.trim();
@@ -734,7 +739,7 @@ async function route() {
   closeMenu();
   const h = location.hash.slice(1) || '/';
   const [, page, arg, arg2] = h.split('/');
-  const key = !page ? 'feed' : page === 't' ? 't:' + arg : page === 'f' ? 'f:' + decodeURIComponent(arg || '') : page === 'a' ? '' : page === 'an' ? 'analyze' : page;
+  const key = !page ? 'feed' : page === 't' ? 't:' + arg : page === 'f' ? 'f:' + decodeURIComponent(arg || '') : page === 'a' ? '' : page === 'an' || page === 'analyze' ? 'brain' : page;
   if (page !== lastPage && page !== 'a') state.limit = 60;
   lastPage = page;
   const tab = !page || page === 't' || page === 'a' || page === 'search' ? 'feed' : ['lessons', 'analyze', 'an'].includes(page) ? 'brain' : page;
@@ -745,7 +750,7 @@ async function route() {
     else if (page === 'a') await renderArticle(arg);
     else if (page === 'saved') await renderList(t('savedT'), await api.listSaved());
     else if (page === 'follows') await renderFollows();
-    else if (page === 'f') { const l = decodeURIComponent(arg); await renderList('@' + esc(l), await api.articlesForFollow(l), '<p>Tin liên quan, mới nhất trước.</p>'); }
+    else if (page === 'f') { const l = decodeURIComponent(arg); await renderList('@' + esc(cap(l)), await api.articlesForFollow(l), '<p>Tin liên quan, mới nhất trước.</p>'); }
     else if (page === 'search') { const q = decodeURIComponent(arg); await renderList(`Kết quả: “${esc(q)}”`, await api.search(q)); }
     else if (page === 'brain' && arg === 'lessons') await renderLessons();
     else if (page === 'brain' && arg === 'b') await renderBranch(decodeURIComponent(arg2 || ''));

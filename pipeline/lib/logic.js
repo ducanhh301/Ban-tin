@@ -79,11 +79,11 @@ const READER = 'một Marketing Manager tại Việt Nam làm trong ngành đồ
 export function classifyPrompt(items, recentClusters) {
   return `Bạn là biên tập viên tin tức phục vụ ${READER}.
 Phân loại từng tin dưới đây. Trả JSON đúng dạng:
-{"items":[{"i":<số thứ tự>,"topic":"<một trong: ${TOPICS.join(', ')}>","importance":<1-5>,"cluster":"<nhãn sự kiện tiếng Anh 3-6 từ>","keywords":["<3-5 thực thể/khái niệm>"]}]}
+{"items":[{"i":<số thứ tự>,"topic":"<một trong: ${TOPICS.join(', ')}>","importance":<1-5>,"cluster":"<nhãn sự kiện tiếng Anh 3-6 từ>","keywords":["<3-5 thực thể/khái niệm>"],"vn":<true nếu tin trực tiếp về Việt Nam: chính sách, kinh tế, doanh nghiệp, thị trường, thể thao, xã hội trong nước>}]}
 
 Thang importance:
 5 = khẩn cấp hoặc tác động toàn cầu (chiến tranh, khủng hoảng tài chính, quyết định chính sách lớn bất ngờ, thảm họa lớn)
-4 = quan trọng với kinh tế, kinh doanh khu vực/Việt Nam, hoặc ngành thể thao và đồ thể thao
+4 = quan trọng với kinh tế, kinh doanh khu vực/Việt Nam, hoặc ngành thể thao và đồ thể thao; chính sách, số liệu kinh tế, thị trường, doanh nghiệp lớn của Việt Nam thường ở mức 4
 3 = đáng biết: xu hướng, sản phẩm mới, phân tích có giá trị
 2 = tin thường ngày ít giá trị
 1 = giải trí, lá cải, quảng cáo, nội dung câu view
