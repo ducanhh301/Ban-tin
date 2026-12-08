@@ -91,3 +91,88 @@ export async function setVote(id, v) {
   await logEvent(id, v > 0 ? 'like' : v < 0 ? 'dislike' : 'unvote');
 }
 export async function getVoteMeta() { return LS.get('voteMeta', {}); }
+
+// ---------- Bộ não tri thức: bài đã đọc → nhánh kiến thức, khái niệm, bài học (lưu trên thiết bị) ----------
+const BRANCH_OF_TOPIC = { 'kinh-te': 'Kinh tế vĩ mô', 'chinh-tri': 'Chính trị & địa chính trị', 'kinh-doanh': 'Chiến lược kinh doanh', 'the-thao': 'Ngành thể thao', 'cong-nghe': 'Công nghệ & AI', 'doi-song': 'Xã hội & lối sống' };
+export function knowledgeOf(a) {
+  const k = a.knowledge || {};
+  return { branch: k.branch || BRANCH_OF_TOPIC[a.topic] || 'Xã hội & lối sống', concepts: (k.concepts && k.concepts.length ? k.concepts : (a.keywords || []).slice(0, 4)).map((c) => String(c).toLowerCase()) };
+}
+export function getBrain() { return LS.get('brain', {}); }
+export function inBrain(id) { return !!getBrain()[id]; }
+export function addToBrain(a) {
+  const b = getBrain();
+  const k = knowledgeOf(a);
+  const prev = b[a.id];
+  b[a.id] = {
+    id: a.id, title_vi: a.title_vi || a.title_orig, title_en: a.title_en || a.title_orig, url: a.url, source: a.source, topic: a.topic,
+    branch: k.branch, concepts: k.concepts,
+    lessons_vi: a.summary_vi?.lessons || [], lessons_en: a.summary_en?.lessons || [],
+    what_vi: a.summary_vi?.what || a.summary_vi?.lead || '',
+    read_at: prev?.read_at || new Date().toISOString(), v: a.v || 1,
+  };
+  if (prev?.note) b[a.id].note = prev.note;
+  // bài được nâng cấp sau khi đã đọc: giữ bài học mới nhất
+  LS.set('brain', b);
+  return b[a.id];
+}
+export function removeFromBrain(id) { const b = getBrain(); delete b[id]; LS.set('brain', b); }
+export function setBrainNote(id, note) { const b = getBrain(); if (b[id]) { b[id].note = note; LS.set('brain', b); } }
+export function exportBrain() { return JSON.stringify({ app: 'app-news', version: 1, exported_at: new Date().toISOString(), brain: getBrain(), saved: LS.get('savedArticles', {}) }); }
+export function importBrain(text) {
+  const d = JSON.parse(text);
+  if (!d || typeof d.brain !== 'object') throw new Error('Tệp không đúng định dạng');
+  LS.set('brain', { ...getBrain(), ...d.brain });
+  if (d.saved) LS.set('savedArticles', { ...LS.get('savedArticles', {}), ...d.saved });
+  return Object.keys(d.brain).length;
+}
+// Đồ thị: nhánh ↔ khái niệm ↔ bài; khái niệm nối nhau khi xuất hiện cùng một bài
+export function brainGraph(lang = 'vi') {
+  const items = Object.values(getBrain()).sort((a, b) => b.read_at.localeCompare(a.read_at));
+  const branches = new Map(), concepts = new Map(), pairs = new Map();
+  for (const it of items) {
+    const br = branches.get(it.branch) || { name: it.branch, items: [], concepts: new Map() };
+    br.items.push(it); branches.set(it.branch, br);
+    for (const c of it.concepts) {
+      const cn = concepts.get(c) || { name: c, items: [], branches: new Map() };
+      cn.items.push(it); cn.branches.set(it.branch, (cn.branches.get(it.branch) || 0) + 1); concepts.set(c, cn);
+      br.concepts.set(c, (br.concepts.get(c) || 0) + 1);
+    }
+    const cs = [...new Set(it.concepts)];
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const key = [cs[i], cs[j]].sort().join('|'); pairs.set(key, (pairs.get(key) || 0) + 1); }
+  }
+  const lessons = items.flatMap((it) => (lang === 'en' && it.lessons_en.length ? it.lessons_en : it.lessons_vi).map((text) => ({ text, item: it })));
+  return { items, branches, concepts, pairs, lessons };
+}
+
+// ---------- Hỏi AI về bài viết ----------
+// Trong khung xem của Claude: hỏi Claude. Trên web: dùng khóa Gemini miễn phí anh dán ở Cài đặt (chỉ lưu trên máy này).
+export const geminiKey = () => LS.get('geminiKey', '');
+export const setGeminiKey = (k) => LS.set('geminiKey', k.trim());
+let sampler;
+async function claudeSampler() {
+  if (sampler !== undefined) return sampler;
+  sampler = null;
+  try { if (window.claude?.use) sampler = await Promise.race([window.claude.use('sample'), new Promise((r) => setTimeout(() => r(null), 4000))]); } catch { sampler = null; }
+  return sampler;
+}
+export async function aiAvailable() { return !!(geminiKey() || (await claudeSampler())); }
+export async function askAI(system, history, onText) {
+  const key = geminiKey();
+  if (key) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.4 } }),
+    });
+    if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? 'Khóa Gemini không hợp lệ, anh kiểm tra lại ở Cài đặt' : res.status === 429 ? 'Hết lượt miễn phí trong phút này, thử lại sau ít giây' : 'Gemini lỗi ' + res.status);
+    const d = await res.json();
+    return d.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '(không có trả lời)';
+  }
+  const s = await claudeSampler();
+  if (!s) throw new Error('NO_AI');
+  const msgs = history.map((m, i) => ({ role: m.role, content: i === 0 ? system + '\n\n' + m.content : m.content }));
+  const r = await s(msgs, { cache: false, modelTier: 'quick', onText: onText ? ({ text }) => onText(text) : undefined });
+  return r.text;
+}
+export function chatHistory(id) { return LS.get('chat:' + id, []); }
+export function saveChat(id, h) { LS.set('chat:' + id, h.slice(-20)); }

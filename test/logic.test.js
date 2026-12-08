@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interestScores, topInterests, shouldAlert, findDuplicate, selectDigest, matchFollows, normalizeSummary } from '../pipeline/lib/logic.js';
+import { interestScores, topInterests, shouldAlert, findDuplicate, selectDigest, matchFollows, normalizeSummary, normalizeKnowledge } from '../pipeline/lib/logic.js';
 
 const now = Date.parse('2026-12-04T10:00:00Z');
 const kw = new Map([['a', ['nike', 'pickleball']], ['b', ['fed']]]);
@@ -52,7 +52,14 @@ test('khớp đối tượng theo dõi', () => {
   assert.deepEqual(matchFollows('Federal Reserve signals pause', [{ label: 'Fed', query: 'Federal Reserve' }, { label: 'Nike' }]), ['Fed']);
 });
 
-test('chuẩn hóa tóm tắt 3 phần, chấp nhận cả định dạng cũ', () => {
-  assert.deepEqual(normalizeSummary({ what: ' x ', why: 'y', details: ['a', '', 'b'] }), { what: 'x', why: 'y', details: ['a', 'b'], lead: 'x' });
-  assert.deepEqual(normalizeSummary({ lead: 'x', points: ['a'], numbers: ['1'], implication: 'y' }), { what: 'x', why: 'y', details: ['a', '1'], lead: 'x' });
+test('chuẩn hóa tóm lược đủ cấu trúc, chấp nhận cả định dạng cũ', () => {
+  const n = normalizeSummary({ what: ' x ', intro: 'mở', body: ['t1', '', 't2'], conclusion: 'kết', why: 'y', lessons: ['bh'], details: ['a', '', 'b'] });
+  assert.deepEqual(n, { what: 'x', intro: 'mở', body: ['t1', 't2'], conclusion: 'kết', why: 'y', lessons: ['bh'], details: ['a', 'b'], lead: 'x' });
+  const o = normalizeSummary({ lead: 'x', points: ['a'], numbers: ['1'], implication: 'y' });
+  assert.equal(o.what, 'x'); assert.equal(o.why, 'y'); assert.deepEqual(o.details, ['a', '1']); assert.deepEqual(o.body, []);
+});
+test('nhánh tri thức: dùng danh sách cố định, dự phòng theo chủ đề', () => {
+  assert.equal(normalizeKnowledge({ branch: 'Ngành thể thao', concepts: ['Tài Trợ', '**x**'] }).branch, 'Ngành thể thao');
+  assert.deepEqual(normalizeKnowledge({ branch: 'Ngành thể thao', concepts: ['Tài Trợ', '**x**'] }).concepts, ['tài trợ', 'x']);
+  assert.equal(normalizeKnowledge({ branch: 'lạ' }, 'kinh-te').branch, 'Kinh tế vĩ mô');
 });

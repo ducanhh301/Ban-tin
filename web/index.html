@@ -3,14 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Bản Tin Cá Nhân</title>
-  <meta name="theme-color" content="#0f1b2d" />
+  <title>App news</title>
+  <meta name="claude:search" content="App news: ứng dụng đọc tin cá nhân, tổng hợp và tóm lược tin tức thế giới sang tiếng Việt. Newsfeed chia theo ngày, bài tóm lược có mở, thân, kết, bài học; ô hỏi AI về từng bài; bộ não tri thức nối các nhánh kiến thức và bài học. Giao diện tông xanh navy, thanh điều hướng bên trái." />
+  <meta name="theme-color" content="#0b1830" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Bản Tin" />
+  <meta name="apple-mobile-web-app-title" content="App news" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" />
   <link rel="stylesheet" href="./styles.css" />
   <script>
     // Dự phòng khi trình duyệt chặn bộ nhớ cục bộ (chế độ riêng tư, khung nhúng)
@@ -20,15 +24,20 @@
   <script src="./config.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <a href="#/" class="brand"><span class="logo">BT</span><span>Bản Tin</span></a>
-    <button id="lang" class="lang" aria-label="Đổi ngôn ngữ">EN</button>
-  </header>
-  <div id="demo-banner" class="demo" hidden>Chế độ xem thử · dữ liệu mẫu</div>
-  <main id="view"><div class="empty">Đang tải…</div></main>
+  <aside id="side" class="side" aria-label="Điều hướng"></aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <div class="shell">
+    <header class="topbar">
+      <button id="menu" class="icon-btn" aria-label="Mở menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <a href="#/" class="brand"><span class="logo">AN</span><span>App news</span></a>
+      <button class="lang icon-btn" aria-label="Đổi ngôn ngữ">EN</button>
+    </header>
+    <div id="demo-banner" class="demo" hidden>Chế độ xem thử · dữ liệu mẫu</div>
+    <main id="view"><div class="empty">Đang tải…</div></main>
+  </div>
   <nav class="tabbar">
-    <a href="#/" data-tab="d"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Bản tin</a>
-    <a href="#/follows" data-tab="follows"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg>Theo dõi</a>
+    <a href="#/" data-tab="feed"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Tin tức</a>
+    <a href="#/brain" data-tab="brain"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M8.3 8.2l2.6 6.6M15.8 7.4l-2.7 7.3M8.5 6.8l7-.6"/></svg>Bộ não</a>
     <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Đã lưu</a>
     <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Cài đặt</a>
   </nav>

@@ -6,12 +6,14 @@ import { load, save } from './lib/store.js';
 import { askJSON, aiCallCount } from './lib/ai.js';
 import { notify } from './lib/notify.js';
 import { hash, stripHtml, fetchArticleText, vnNow } from './lib/util.js';
-import { classifyPrompt, summarizePrompt, normalizeSummary, normTopic, normImportance, findDuplicate, matchFollows, shouldAlert } from './lib/logic.js';
+import { classifyPrompt, summarizePrompt, normalizeSummary, normalizeKnowledge, normTopic, normImportance, findDuplicate, matchFollows, shouldAlert } from './lib/logic.js';
 
 const MAX_NEW_PER_RUN = Number(process.env.MAX_NEW_PER_RUN || 120);
 const MAX_SUMMARIES_PER_RUN = Number(process.env.MAX_SUMMARIES_PER_RUN || 16);
 const MAX_AGE_HOURS = 36;
 const KEEP_DAYS = 14;
+const MAX_ARTICLES = 1200;
+const UPGRADE_PER_RUN = Number(process.env.UPGRADE_PER_RUN || 6); // nâng cấp bài cũ sang bản tóm lược đủ cấu trúc
 const parser = new Parser({ timeout: 15000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; PersonalNewsDigest/1.0)' } });
 
 async function fetchFeeds(feeds) {
@@ -104,24 +106,27 @@ export async function collect() {
     pool.push(it);
   }
 
-  // 3) Tóm tắt theo lô 4 bài
+  // 3) Tóm lược theo lô 3 bài (bài dài, đủ cấu trúc)
   await Promise.all(toSummarize.map(async (it) => { it.text = (await withTimeout(fetchArticleText(it.url), 15000, it.url).catch(() => '')) || it.snippet; }));
+  const apply = (it, r) => Object.assign(it, {
+    v: 2,
+    cluster_size: it.cluster_size || 1,
+    title_vi: String(r.title_vi || it.title_vi || it.title_orig).trim(),
+    title_en: String(r.title_en || it.title_en || it.title_orig).trim(),
+    summary_vi: normalizeSummary(r.vi),
+    summary_en: normalizeSummary(r.en),
+    knowledge: normalizeKnowledge(r.knowledge, it.topic),
+  });
   const ready = [];
-  for (const batch of chunk(toSummarize, 4)) {
+  for (const batch of chunk(toSummarize, 3)) {
     if (Date.now() > deadline) { console.warn('[summarize] hết thời gian, để lại cho lần sau'); break; }
     try {
       const res = await askJSON(summarizePrompt(batch));
       for (const r of res.items || []) {
         const it = batch[r.i];
-        if (!it || ready.includes(it)) continue;
-        Object.assign(it, {
-          created_at: new Date().toISOString(),
-          cluster_size: it.cluster_size || 1,
-          title_vi: String(r.title_vi || it.title_orig).trim(),
-          title_en: String(r.title_en || it.title_orig).trim(),
-          summary_vi: normalizeSummary(r.vi),
-          summary_en: normalizeSummary(r.en),
-        });
+        if (!it || ready.includes(it) || !r.vi) continue;
+        apply(it, r);
+        it.created_at = new Date().toISOString();
         delete it.text; delete it.follow; delete it.snippet; delete it.others;
         ready.push(it);
         seen[it.id] = now;
@@ -130,7 +135,26 @@ export async function collect() {
       console.error('[summarize] lỗi lô:', e.message);
     }
   }
-  articles = [...ready, ...articles];
+
+  // 3b) Còn thời gian thì nâng cấp bài cũ (bản tóm tắt ngắn) sang bản đủ cấu trúc
+  const old = articles.filter((a) => (a.v || 1) < 2).sort((a, b) => b.importance - a.importance || b.created_at.localeCompare(a.created_at)).slice(0, UPGRADE_PER_RUN);
+  await Promise.all(old.map(async (a) => {
+    const prev = a.summary_vi || {};
+    const known = [prev.what || prev.lead, prev.why || prev.implication, ...(prev.details || prev.points || [])].filter(Boolean).join(' ');
+    a.text = (await withTimeout(fetchArticleText(a.url), 15000, a.url).catch(() => '')) || known;
+  }));
+  let upgraded = 0;
+  for (const batch of chunk(old, 3)) {
+    if (Date.now() > deadline) break;
+    try {
+      const res = await askJSON(summarizePrompt(batch));
+      for (const r of res.items || []) { const a = batch[r.i]; if (a && r.vi) { apply(a, r); upgraded++; } }
+    } catch (e) { console.error('[upgrade] lỗi lô:', e.message); }
+  }
+  old.forEach((a) => delete a.text);
+  if (upgraded) console.log(`[upgrade] nâng cấp ${upgraded} bài cũ`);
+
+  articles = [...ready, ...articles].slice(0, MAX_ARTICLES);
 
   // 4) Cảnh báo tin nóng (khẩn cấp, hoặc quan trọng + khớp đối tượng theo dõi)
   const meta = load('meta', {});

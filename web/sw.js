@@ -1,4 +1,4 @@
-const CACHE = 'bantin-v1';
+const CACHE = 'appnews-v2';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './api.js', './config.js', './manifest.webmanifest', './demo-data.json', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
@@ -18,8 +18,8 @@ self.addEventListener('fetch', (e) => {
 
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data.json(); } catch { d = { title: 'Bản Tin', body: e.data?.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Bản Tin', {
+  try { d = e.data.json(); } catch { d = { title: 'App news', body: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'App news', {
     body: d.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { url: d.url || './' }, tag: d.tag,
   }));
 });

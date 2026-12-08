@@ -96,30 +96,58 @@ TIN:
 ${items.map((it, i) => `[${i}] (${it.source}) ${it.title_orig}${it.snippet ? ' — ' + it.snippet.slice(0, 280) : ''}`).join('\n')}`;
 }
 
+export const BRANCHES = ['Kinh tế vĩ mô', 'Tài chính & đầu tư', 'Chính trị & địa chính trị', 'Chiến lược kinh doanh', 'Marketing & thương hiệu', 'Bán lẻ & thương mại điện tử', 'Công nghệ & AI', 'Ngành thể thao', 'Sản phẩm & đổi mới', 'Lãnh đạo & quản trị', 'Xã hội & lối sống'];
+
 export function summarizePrompt(items) {
-  return `Bạn là biên tập viên tóm tắt tin cho ${READER}. Người đọc cần nắm tin trong 20 giây.
-Với mỗi bài, viết bản tóm tắt 3 phần bằng tiếng Việt VÀ tiếng Anh. Trả JSON đúng dạng:
+  return `Bạn là biên tập viên viết bản tóm lược có chiều sâu cho ${READER}.
+Người đọc muốn hiểu trọn vẹn câu chuyện trong 1-2 phút mà không cần mở bài gốc: rút gọn nhưng phải đủ cấu trúc mở, thân, kết, rõ nguyên nhân và kết quả.
+Với mỗi bài, viết bằng tiếng Việt VÀ tiếng Anh. Trả JSON đúng dạng:
 {"items":[{"i":<số thứ tự>,"title_vi":"...","title_en":"...",
-"vi":{"what":"Chuyện gì: 1-2 câu nêu sự kiện chính","why":"Vì sao quan trọng với tôi: 1-2 câu về tác động tới người đọc (kinh doanh, marketing, ngành đồ thể thao, tiêu dùng, hoặc quyết định cá nhân)","details":["Chi tiết đáng nhớ: 2-4 ý ngắn, ưu tiên con số, tên riêng, mốc thời gian"]},
-"en":{"what":"...","why":"...","details":["..."]}}]}
+"vi":{
+ "what":"Một câu tóm gọn nhất: chuyện gì xảy ra (dùng cho danh sách tin)",
+ "intro":"MỞ: 2-3 câu đặt bối cảnh: ai, ở đâu, khi nào, vì sao chuyện này xuất hiện bây giờ",
+ "body":["THÂN: 3-5 đoạn, mỗi đoạn 2-3 câu, theo trình tự logic: diễn biến chính, số liệu, phát biểu/quan điểm các bên, nguyên nhân"],
+ "conclusion":"KẾT: 1-2 câu: kết quả, bước tiếp theo hoặc điều còn bỏ ngỏ",
+ "why":"Ý NGHĨA VỚI TÔI: 2-3 câu, tác động cụ thể tới kinh doanh, marketing, ngành đồ thể thao, tiêu dùng hoặc quyết định cá nhân",
+ "lessons":["BÀI HỌC: 1-3 nguyên tắc/bài học có thể áp dụng, viết thành câu khái quát dùng được cả ngoài bối cảnh bài báo"],
+ "details":["CHI TIẾT ĐÁNG NHỚ: 3-5 ý ngắn: con số, tên riêng, mốc thời gian, trích dẫn"]
+},
+"en":{ cùng các khóa như trên, bằng tiếng Anh },
+"knowledge":{"branch":"<một trong: ${BRANCHES.join(' | ')}>","concepts":["2-4 khái niệm/kiến thức cốt lõi bằng tiếng Việt, chữ thường, ngắn gọn, tổng quát để nối với bài khác (ví dụ: lãi suất, chuỗi cung ứng, định giá sản phẩm, tài trợ thể thao)"]}}]}
 
 Quy tắc:
-- Tiếng Việt tự nhiên, chính xác, giữ nguyên tên riêng; mỗi câu tối đa 35 từ.
-- Bọc 1-3 từ khóa quan trọng nhất mỗi câu (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**.
-- Chỉ dùng thông tin có trong văn bản, KHÔNG bịa. Văn bản ngắn thì "details" ít ý hơn.
-- "why" phải cụ thể, không chung chung kiểu "đáng chú ý" hay "cần theo dõi".
-- Nếu bài có phần "NGUỒN KHÁC" thì tổng hợp thông tin từ tất cả nguồn thành một bản tóm tắt chung.
+- Tiếng Việt tự nhiên, mạch lạc, chính xác; giữ nguyên tên riêng; giải thích ngắn thuật ngữ khó trong ngoặc.
+- Bọc 1-3 từ khóa quan trọng mỗi đoạn (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**.
+- Chỉ dùng thông tin có trong văn bản, KHÔNG bịa số liệu. Nếu văn bản ngắn: viết ngắn hơn nhưng vẫn đủ các phần, có thể dùng kiến thức nền phổ biến để giải thích bối cảnh và ghi rõ đó là bối cảnh.
+- "why" và "lessons" phải cụ thể, tránh câu sáo rỗng như "đáng chú ý", "cần theo dõi".
+- Nếu bài có phần "NGUỒN KHÁC" thì tổng hợp tất cả nguồn thành một bài chung, nêu chỗ các nguồn khác nhau nếu có.
 - title_vi: tiêu đề tiếng Việt ngắn gọn, rõ nghĩa, không giật tít.
 
 BÀI:
-${items.map((it, i) => `### [${i}] ${it.source} — ${it.title_orig}\n${(it.text || it.snippet || '').slice(0, 4000)}${(it.others || []).length ? '\nNGUỒN KHÁC:\n' + it.others.map((o) => `- (${o.source}) ${o.title_orig}${o.snippet ? ': ' + o.snippet.slice(0, 300) : ''}`).join('\n') : ''}`).join('\n\n')}`;
+${items.map((it, i) => `### [${i}] ${it.source} — ${it.title_orig}\n${(it.text || it.snippet || '').slice(0, 6000)}${(it.others || []).length ? '\nNGUỒN KHÁC:\n' + it.others.map((o) => `- (${o.source}) ${o.title_orig}${o.snippet ? ': ' + o.snippet.slice(0, 300) : ''}`).join('\n') : ''}`).join('\n\n')}`;
 }
 
 const clean = (s) => (typeof s === 'string' ? s.trim() : '');
 const list = (a, n) => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, n);
 export function normalizeSummary(s = {}) {
   const what = clean(s.what || s.lead);
-  return { what, why: clean(s.why || s.implication), details: list(s.details || [...(s.points || []), ...(s.numbers || [])], 5), lead: what };
+  return {
+    what,
+    intro: clean(s.intro),
+    body: list(s.body, 6),
+    conclusion: clean(s.conclusion),
+    why: clean(s.why || s.implication),
+    lessons: list(s.lessons, 4),
+    details: list(s.details || [...(s.points || []), ...(s.numbers || [])], 6),
+    lead: what,
+  };
+}
+export function normalizeKnowledge(k = {}, topic) {
+  const fallback = { 'kinh-te': 'Kinh tế vĩ mô', 'chinh-tri': 'Chính trị & địa chính trị', 'kinh-doanh': 'Chiến lược kinh doanh', 'the-thao': 'Ngành thể thao', 'cong-nghe': 'Công nghệ & AI', 'doi-song': 'Xã hội & lối sống' };
+  return {
+    branch: BRANCHES.includes(k.branch) ? k.branch : fallback[topic] || 'Xã hội & lối sống',
+    concepts: list(k.concepts, 5).map((c) => c.toLowerCase().replace(/\*/g, '')),
+  };
 }
 export const normTopic = (t) => (TOPICS.includes(t) ? t : 'doi-song');
 export const normImportance = (n) => Math.max(1, Math.min(5, Math.round(Number(n) || 2)));
