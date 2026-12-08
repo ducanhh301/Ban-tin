@@ -28,7 +28,7 @@ export async function announce({ wait = true } = {}) {
   if (!d || !d.article_ids.length) return;
   const target = d.edition === 'sang' ? 10 : 19;
   const msLeft = ((target - now.hour) * 60 - now.minute) * 60e3;
-  if (wait && msLeft > 0 && msLeft <= 25 * 60e3) {
+  if (wait && msLeft > 0 && msLeft <= 50 * 60e3) {
     console.log(`[digest] chờ ${Math.round(msLeft / 60e3)} phút tới ${target}:00`);
     await sleep(msLeft);
   }
