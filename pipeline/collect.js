@@ -115,7 +115,7 @@ export async function collect() {
   // 3) Tóm lược theo lô 3 bài (bài dài, đủ cấu trúc)
   await Promise.all(toSummarize.map(async (it) => { it.text = (await withTimeout(fetchArticleText(it.url), 15000, it.url).catch(() => '')) || it.snippet; }));
   const apply = (it, r) => Object.assign(it, {
-    v: 2,
+    v: 3,
     cluster_size: it.cluster_size || 1,
     title_vi: String(r.title_vi || it.title_vi || it.title_orig).trim(),
     title_en: String(r.title_en || it.title_en || it.title_orig).trim(),
@@ -143,7 +143,7 @@ export async function collect() {
   }
 
   // 3b) Còn thời gian thì nâng cấp bài cũ (bản tóm tắt ngắn) sang bản đủ cấu trúc
-  const old = articles.filter((a) => (a.v || 1) < 2).sort((a, b) => b.importance - a.importance || b.created_at.localeCompare(a.created_at)).slice(0, UPGRADE_PER_RUN);
+  const old = articles.filter((a) => (a.v || 1) < 3).sort((a, b) => b.importance - a.importance || b.created_at.localeCompare(a.created_at)).slice(0, UPGRADE_PER_RUN);
   await Promise.all(old.map(async (a) => {
     const prev = a.summary_vi || {};
     const known = [prev.what || prev.lead, prev.why || prev.implication, ...(prev.details || prev.points || [])].filter(Boolean).join(' ');

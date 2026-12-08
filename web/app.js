@@ -378,9 +378,9 @@ async function renderChat(a, ctxText) {
   let hist = api.chatHistory(a.id);
   let busy = false;
   const sugg = state.lang === 'en'
-    ? ['Explain the background in simple terms', 'What does this mean for a sports-goods business in Vietnam?', 'Explain the hard terms', 'What should I watch next?']
-    : ['Giải thích bối cảnh dễ hiểu hơn', 'Tác động gì tới doanh nghiệp đồ thể thao ở Việt Nam?', 'Giải thích các thuật ngữ khó', 'Tôi nên theo dõi gì tiếp theo?'];
-  const system = `Bạn là trợ lý giải thích tin tức cho Đức Anh, Marketing Manager ngành đồ thể thao (bóng chuyền, cầu lông, pickleball) tại Việt Nam, tư duy chiến lược, dựa trên dữ liệu, không thích nội dung sáo rỗng.
+    ? ['Explain the background in simple terms', 'What does this mean for my own growth and opportunities?', 'Explain the hard terms', 'What should I watch next?']
+    : ['Giải thích bối cảnh dễ hiểu hơn', 'Bài này mở ra kiến thức và cơ hội gì cho sự phát triển của tôi?', 'Giải thích các thuật ngữ khó', 'Tôi nên theo dõi gì tiếp theo?'];
+  const system = `Bạn là trợ lý giải thích tin tức cho Đức Anh, người đi làm tại Việt Nam, tư duy chiến lược, dựa trên dữ liệu, không thích nội dung sáo rỗng. Khi nói về ý nghĩa hay bài học, luôn theo góc nhìn phát triển cá nhân (kiến thức, kinh nghiệm, trải nghiệm, cơ hội, tư duy, con đường phát triển của bản thân), không nhắc doanh nghiệp hay công ty.
 Trả lời bằng ${state.lang === 'en' ? 'tiếng Anh' : 'tiếng Việt'}, ngắn gọn, có cấu trúc (gạch đầu dòng khi liệt kê), cụ thể và thực tế. Bám vào nội dung bài dưới đây; khi dùng kiến thức nền ngoài bài thì nói rõ là kiến thức nền; không bịa số liệu.
 --- NỘI DUNG ---
 ${ctxText || articleContext(a)}`;
@@ -645,7 +645,7 @@ async function renderAnalysis(id) {
       ${d.data.length ? `<section class="blk b-det"><h2>Số liệu đáng nhớ</h2><ul>${d.data.map((x) => `<li>${hl(x)}</li>`).join('')}</ul></section>` : ''}
       ${(cr.strengths?.length || cr.weaknesses?.length) ? `<section class="blk"><h2>Phản biện</h2><div class="crit"><div><h3>Điểm mạnh</h3><ul>${(cr.strengths || []).map((x) => `<li>${hl(x)}</li>`).join('')}</ul></div><div><h3>Điểm yếu, giả định cần kiểm chứng</h3><ul>${(cr.weaknesses || []).map((x) => `<li>${hl(x)}</li>`).join('')}</ul></div></div>${cr.reliability ? `<p class="muted">Độ tin cậy: ${hl(cr.reliability)}</p>` : ''}</section>` : ''}
       ${d.lessons.length ? `<section class="call b-lesson"><h2>${icon.lesson}Bài học rút ra</h2><ol>${d.lessons.map((p) => `<li>${hl(p)}</li>`).join('')}</ol><p class="mini-note">◆ Đã lưu vào bộ não tri thức</p></section>` : ''}
-      ${d.actions.length ? `<section class="call b-why"><h2>Lời khuyên áp dụng</h2><ol class="acts">${d.actions.map((x) => `<li><b>${hl(x.action)}</b>${x.how ? `<p>${hl(x.how)}</p>` : ''}${x.metric ? `<small>Đo bằng: ${hl(x.metric)}</small>` : ''}</li>`).join('')}</ol></section>` : ''}
+      ${d.actions.length ? `<section class="call b-why"><h2>Gợi ý cho bản thân</h2><ol class="acts">${d.actions.map((x) => `<li><b>${hl(x.action)}</b>${x.how ? `<p>${hl(x.how)}</p>` : ''}${x.metric ? `<small>Đo bằng: ${hl(x.metric)}</small>` : ''}</li>`).join('')}</ol></section>` : ''}
       ${d.questions.length ? `<section class="blk"><h2>Câu hỏi để suy ngẫm</h2><ul>${d.questions.map((x) => `<li>${hl(x)}</li>`).join('')}</ul></section>` : ''}
       <section class="kn"><h2>${t('branch')}</h2>${d.branch ? `<a class="kn-branch" href="#/brain/b/${enc(d.branch)}">${esc(d.branch)}</a>` : ''}${(d.concepts || []).map((c) => `<a class="kn-c" href="#/brain/c/${enc(String(c).toLowerCase())}">${esc(cap(c))}</a>`).join('')}</section>
       <div class="actions"><a class="btn ghost" href="#/brain">Xem trong bộ não</a><button class="btn ghost" id="del">Xóa tài liệu</button></div>
@@ -783,7 +783,7 @@ async function start() {
   [state.saved, votesState.map] = await Promise.all([api.savedIds(), api.getVotes(), loadReadState()]);
   // bài đã vào bộ não trước khi được viết lại bản đủ cấu trúc: cập nhật bài học
   const all = await api.allArticles();
-  for (const it of Object.values(api.getBrain())) if ((it.v || 1) < 2) { const a = all.find((x) => x.id === it.id); if (a && a.v >= 2) api.addToBrain(a); }
+  for (const it of Object.values(api.getBrain())) if ((it.v || 1) < 3) { const a = all.find((x) => x.id === it.id); if (a && a.v >= 3) api.addToBrain(a); }
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushDwell());
   await route();

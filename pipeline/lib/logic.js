@@ -74,7 +74,7 @@ export function selectDigest(candidates, top, { max = 25, perTopic = 8 } = {}) {
   return out;
 }
 
-const READER = 'một Marketing Manager tại Việt Nam làm trong ngành đồ thể thao (bóng chuyền, cầu lông, pickleball), quan tâm kinh tế, chính trị, kinh doanh, thể thao, xu hướng mới';
+const READER = 'một người đi làm tại Việt Nam, tư duy chiến lược, dựa trên dữ liệu, đọc tin để mở mang kiến thức và phát triển bản thân (kiến thức, kinh nghiệm, cơ hội, tư duy, con đường phát triển), quan tâm kinh tế, chính trị, kinh doanh, công nghệ, thể thao, xu hướng mới';
 
 export function classifyPrompt(items, recentClusters) {
   return `Bạn là biên tập viên tin tức phục vụ ${READER}.
@@ -83,7 +83,7 @@ Phân loại từng tin dưới đây. Trả JSON đúng dạng:
 
 Thang importance:
 5 = khẩn cấp hoặc tác động toàn cầu (chiến tranh, khủng hoảng tài chính, quyết định chính sách lớn bất ngờ, thảm họa lớn)
-4 = quan trọng với kinh tế, kinh doanh khu vực/Việt Nam, hoặc ngành thể thao và đồ thể thao; chính sách, số liệu kinh tế, thị trường, doanh nghiệp lớn của Việt Nam thường ở mức 4
+4 = quan trọng với kinh tế, kinh doanh khu vực/Việt Nam, hoặc có giá trị lớn về kiến thức và cơ hội phát triển cá nhân; chính sách, số liệu kinh tế, thị trường, doanh nghiệp lớn của Việt Nam thường ở mức 4
 3 = đáng biết: xu hướng, sản phẩm mới, phân tích có giá trị
 2 = tin thường ngày ít giá trị
 1 = giải trí, lá cải, quảng cáo, nội dung câu view
@@ -108,8 +108,8 @@ Với mỗi bài, viết bằng tiếng Việt VÀ tiếng Anh. Trả JSON đún
  "intro":"MỞ: 2-3 câu đặt bối cảnh: ai, ở đâu, khi nào, vì sao chuyện này xuất hiện bây giờ",
  "body":["THÂN: 3-5 đoạn, mỗi đoạn 2-3 câu, theo trình tự logic: diễn biến chính, số liệu, phát biểu/quan điểm các bên, nguyên nhân"],
  "conclusion":"KẾT: 1-2 câu: kết quả, bước tiếp theo hoặc điều còn bỏ ngỏ",
- "why":"Ý NGHĨA VỚI TÔI: 2-3 câu, tác động cụ thể tới kinh doanh, marketing, ngành đồ thể thao, tiêu dùng hoặc quyết định cá nhân",
- "lessons":["BÀI HỌC: 1-3 nguyên tắc/bài học có thể áp dụng, viết thành câu khái quát dùng được cả ngoài bối cảnh bài báo"],
+ "why":"Ý NGHĨA VỚI TÔI: 2-3 câu theo góc nhìn PHÁT TRIỂN CÁ NHÂN: bài này mở ra kiến thức, kinh nghiệm, trải nghiệm, cơ hội hay cách tư duy nào cho bản thân người đọc; ảnh hưởng gì tới con đường phát triển, kỹ năng nên trau dồi, quyết định cá nhân. Tuyệt đối không viết theo góc nhìn doanh nghiệp hay một công ty cụ thể",
+ "lessons":["BÀI HỌC: 1-3 bài học phát triển cá nhân (về kiến thức, kinh nghiệm, tư duy, cách ra quyết định, cơ hội, con đường phát triển), viết thành câu khái quát một cá nhân áp dụng được cho bản thân, không phải bài học cho doanh nghiệp"],
  "details":["CHI TIẾT ĐÁNG NHỚ: 3-5 ý ngắn: con số, tên riêng, mốc thời gian, trích dẫn"]
 },
 "en":{ cùng các khóa như trên, bằng tiếng Anh },
@@ -119,7 +119,7 @@ Quy tắc:
 - Tiếng Việt tự nhiên, mạch lạc, chính xác; giữ nguyên tên riêng; giải thích ngắn thuật ngữ khó trong ngoặc.
 - Bọc 1-3 từ khóa quan trọng mỗi đoạn (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**.
 - Chỉ dùng thông tin có trong văn bản, KHÔNG bịa số liệu. Nếu văn bản ngắn: viết ngắn hơn nhưng vẫn đủ các phần, có thể dùng kiến thức nền phổ biến để giải thích bối cảnh và ghi rõ đó là bối cảnh.
-- "why" và "lessons" phải cụ thể, tránh câu sáo rỗng như "đáng chú ý", "cần theo dõi".
+- "why" và "lessons" luôn theo góc nhìn phát triển cá nhân của người đọc, không nhắc doanh nghiệp/công ty của người đọc; phải cụ thể, tránh câu sáo rỗng như "đáng chú ý", "cần theo dõi".
 - Nếu bài có phần "NGUỒN KHÁC" thì tổng hợp tất cả nguồn thành một bài chung, nêu chỗ các nguồn khác nhau nếu có.
 - title_vi: tiêu đề tiếng Việt ngắn gọn, rõ nghĩa, không giật tít.
 

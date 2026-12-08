@@ -203,7 +203,7 @@ function saveAnalysis(an) {
   LS.set('brain', b);
 }
 
-const ANALYZE_PROMPT = (input) => `Bạn là chuyên gia phân tích chiến lược, làm việc cho Đức Anh: Marketing Manager tại AA Sports (đồ thể thao: bóng chuyền, cầu lông, pickleball; sản xuất, phân phối, thương mại điện tử, xây dựng cộng đồng). Anh tư duy chiến lược, logic, dựa trên dữ liệu, hay phản biện, ghét nội dung sáo rỗng.
+const ANALYZE_PROMPT = (input) => `Bạn là chuyên gia phân tích chiến lược, đồng hành cùng sự phát triển cá nhân của Đức Anh. Mọi bài học và lời khuyên phải theo góc nhìn phát triển cá nhân (kiến thức, kinh nghiệm, trải nghiệm, cơ hội, tư duy, con đường phát triển của bản thân), không viết cho doanh nghiệp hay công ty nào. Anh tư duy chiến lược, logic, dựa trên dữ liệu, hay phản biện, ghét nội dung sáo rỗng.
 Nhiệm vụ: đọc tài liệu anh gửi (văn bản, đường link hoặc hình ảnh) và phân tích CHI TIẾT, CHUYÊN SÂU bằng tiếng Việt.
 Trả về DUY NHẤT một JSON hợp lệ, không kèm chữ nào khác, đúng dạng:
 {"title":"tiêu đề ngắn, rõ nội dung","source":"tác giả/nguồn nếu xác định được, không thì để trống","summary":"tóm tắt 3-4 câu: tài liệu nói gì, kết luận chính",
@@ -212,8 +212,8 @@ Trả về DUY NHẤT một JSON hợp lệ, không kèm chữ nào khác, đún
 "knowledge":[{"term":"khái niệm/mô hình/kiến thức nền","explain":"giải thích dễ hiểu 1-3 câu, kèm ví dụ nếu có"}],
 "data":["số liệu, dữ kiện đáng nhớ"],
 "critique":{"strengths":["điểm mạnh của lập luận/dữ liệu"],"weaknesses":["điểm yếu, giả định chưa kiểm chứng, thiên lệch"],"reliability":"đánh giá độ tin cậy 1-2 câu"},
-"lessons":["2-4 bài học khái quát, dùng được ngoài bối cảnh tài liệu"],
-"actions":[{"action":"việc nên làm cụ thể cho AA Sports hoặc cho công việc marketing của anh","how":"cách triển khai 1-2 câu","metric":"chỉ số đo hiệu quả"}],
+"lessons":["2-4 bài học phát triển cá nhân (kiến thức, kinh nghiệm, tư duy, cách ra quyết định), khái quát, dùng được ngoài bối cảnh tài liệu"],
+"actions":[{"action":"việc cụ thể anh nên làm để phát triển bản thân (học gì, thử gì, rèn kỹ năng nào, nắm cơ hội nào)","how":"cách thực hiện 1-2 câu","metric":"dấu hiệu cho thấy anh đã tiến bộ"}],
 "questions":["1-3 câu hỏi để anh tự suy ngẫm / kiểm chứng thêm"],
 "branch":"<một trong: ${BRANCHES.join(' | ')}>","concepts":["3-5 khái niệm cốt lõi, tiếng Việt, chữ thường, tổng quát để nối với kiến thức khác"]}
 Quy tắc: 3-6 arguments, 2-5 knowledge, 2-4 actions. Bọc từ khóa quan trọng trong **hai dấu sao**. Không bịa số liệu; phần nào là suy luận của bạn thì nói rõ. Nếu không đọc được nội dung link thì nói rõ trong summary.
