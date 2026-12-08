@@ -177,6 +177,7 @@ function itemHTML(a) {
         <h3>${esc(title(a))}</h3>
         ${s.what ? `<p class="lead">${esc(plain(s.what))}</p>` : ''}
       </a>
+      ${s.why ? `<p class="why-line"><b>${t('why')}</b>${esc(plain(s.why))}</p>` : ''}
       <div class="item-foot">
         <span class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${esc(sourceNames(a).slice(0, 3).join(', '))}` : esc(a.source)} · ${ago(stamp(a))}${state.saved.has(a.id) ? ' · ★' : ''}${api.inBrain(a.id) ? ' · <span class="in-brain" title="Đã vào bộ não">◆</span>' : ''}</span>
         ${voteBtns(a.id)}
@@ -320,7 +321,8 @@ async function renderArticle(id) {
       <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(cap(f))}</span>`).join('')}<span class="date-tag">${dayTag(v)} · ${pad(v.hh)}:${pad(v.mm)}</span></div>
       <h1>${esc(title(a))}</h1>
       <div class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ` : ''}${srcs.map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)).join(', ')}</div>
-      ${s.what ? `<p class="standfirst">${hl(s.what)}</p>` : ''}
+      ${s.what ? `<p class="standfirst"><span class="kicker">${state.lang === 'en' ? 'Key point' : 'Ý chính'}</span>${hl(s.what)}</p>` : ''}
+      ${(s.why || s.lessons.length) ? `<div class="keybox">${s.why ? `<div class="key-i"><b>${t('why')}</b><span>${hl(plain(s.why).length > 170 ? plain(s.why).slice(0, 167).replace(/\s+\S*$/, '') + '…' : s.why)}</span></div>` : ''}${s.lessons[0] ? `<div class="key-i"><b>${t('lessons')}</b><span>${hl(s.lessons[0])}</span></div>` : ''}</div>` : ''}
       ${thin ? `<p class="notice">${state.lang === 'en' ? 'This story still has the short summary. The full structured version will appear after the next hourly update.' : 'Bài này đang ở bản tóm tắt ngắn. Bản đủ cấu trúc (mở, thân, kết, bài học) đang được viết lại và sẽ có sau lượt cập nhật tới.'}</p>` : ''}
       ${s.intro ? `<section class="blk"><h2>${t('intro')}</h2><p>${hl(s.intro)}</p></section>` : ''}
       ${s.body.length ? `<section class="blk"><h2>${t('body')}</h2>${s.body.map((p) => `<p>${hl(p)}</p>`).join('')}</section>` : ''}

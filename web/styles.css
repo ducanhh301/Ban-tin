@@ -117,7 +117,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .back { background: none; border: 0; color: var(--steel); padding: 0; margin-bottom: 14px; font-size: .92rem; display: inline-block; }
 .detail h1 { font-family: var(--serif); font-size: clamp(1.7rem, 3vw, 2.35rem); line-height: 1.15; margin: 12px 0 8px; color: var(--navy); text-wrap: balance; }
 .detail .src a { color: var(--steel); }
-.standfirst { font-size: 1.14rem; line-height: 1.55; color: var(--ink); margin: 18px 0 8px; padding-bottom: 18px; border-bottom: 1px solid var(--line); font-weight: 500; }
+.standfirst { font-size: 1.08rem; line-height: 1.55; color: var(--ink); margin: 18px 0 8px; padding-bottom: 18px; border-bottom: 1px solid var(--line); font-weight: 500; }
 .notice { background: var(--ice); border-radius: 10px; padding: 10px 14px; font-size: .9rem; color: var(--ink-2); }
 .blk { margin-top: 22px; }
 .blk h2, .call h2, .kn h2 { font-size: .8rem; font-weight: 700; color: var(--navy-2); margin: 0 0 8px; letter-spacing: .02em; display: flex; align-items: center; gap: 6px; }
@@ -348,3 +348,28 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .anerr { margin: 0; background: color-mix(in srgb, var(--warn) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: 10px; padding: 10px 12px; font-size: .92rem; color: var(--ink); }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.btn { position: relative; cursor: pointer; }
+
+/* ---------- gọn bố cục tin (vòng 4) ---------- */
+.item { align-items: flex-start; border-left: 4px solid var(--line); }
+.item:has(.imp5) { border-left-color: var(--hot); }
+.item:has(.imp4) { border-left-color: var(--warn); }
+.item-main { min-width: 0; display: flex; flex-direction: column; }
+.item-body h3 { font-size: 1.05rem; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lead { -webkit-line-clamp: 2; line-height: 1.5; }
+.why-line { margin: 8px 0 0; padding: 6px 10px; background: var(--ice); border-left: 3px solid var(--steel); border-radius: 6px; font-size: .86rem; line-height: 1.45; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.why-line b { color: var(--navy-2); margin-right: 6px; }
+.why-line b::after { content: ':'; }
+.item-foot { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.detail { font-size: 1rem; }
+.detail h1 { font-size: clamp(1.5rem, 2.6vw, 2rem); }
+.standfirst { border-left: 4px solid var(--navy-2); padding: 12px 16px; background: var(--ice); border-radius: 0 10px 10px 0; border-bottom: 0; font-weight: 600; }
+.kicker { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; color: var(--steel); margin-bottom: 4px; }
+.keybox { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0 4px; }
+.key-i { border: 1px solid var(--line); border-top: 3px solid var(--warn); border-radius: 10px; padding: 10px 12px; background: var(--card); font-size: .92rem; line-height: 1.5; }
+.key-i b { display: block; font-size: .74rem; color: var(--navy-2); margin-bottom: 3px; letter-spacing: .04em; }
+.blk { padding-top: 14px; border-top: 1px solid var(--line); }
+.blk h2 { font-size: .78rem; letter-spacing: .06em; }
+.blk p { text-align: justify; hyphens: auto; line-height: 1.7; font-size: 1rem; }
+.detail mark { background: #fbe9a8; color: inherit; font-weight: 600; padding: 0 2px; border-radius: 3px; }
+:root[data-theme=dark] .detail mark { background: rgba(247, 231, 180, .25); color: #fff3cf; }
+@media (max-width: 720px) { .why-line { -webkit-line-clamp: 3; } .blk p { text-align: left; } }
