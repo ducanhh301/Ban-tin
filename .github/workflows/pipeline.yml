@@ -48,8 +48,8 @@ jobs:
       - name: Xác định việc cần chạy
         id: mode
         run: |
-          M="${{ github.event_name == 'schedule' && (github.event.schedule == '20 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'deploy' }}"
-          NOW="${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}"
+          M="${{ github.event_name == 'schedule' && (github.event.schedule == '20 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'digest' }}"
+          NOW="${{ github.event_name != 'schedule' && '1' || '0' }}"
           # Chưa có dữ liệu (lần đầu): chạy luôn một bản tin
           if [ "$M" = "deploy" ] && [ ! -f store/data/digests.json ]; then M=digest; NOW=1; fi
           echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "now=$NOW" >> "$GITHUB_OUTPUT"; echo "Chế độ: $M"
