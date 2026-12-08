@@ -97,30 +97,29 @@ ${items.map((it, i) => `[${i}] (${it.source}) ${it.title_orig}${it.snippet ? ' �
 }
 
 export function summarizePrompt(items) {
-  return `Bạn là biên tập viên tóm tắt tin cho ${READER}. Người đọc cần nắm ý chính thật nhanh.
-Với mỗi bài, viết bản tóm tắt tiếng Việt VÀ tiếng Anh. Trả JSON đúng dạng:
+  return `Bạn là biên tập viên tóm tắt tin cho ${READER}. Người đọc cần nắm tin trong 20 giây.
+Với mỗi bài, viết bản tóm tắt 3 phần bằng tiếng Việt VÀ tiếng Anh. Trả JSON đúng dạng:
 {"items":[{"i":<số thứ tự>,"title_vi":"...","title_en":"...",
-"vi":{"lead":"1 câu nêu điều quan trọng nhất","points":["3-5 ý chính"],"numbers":["số liệu chính kèm ngữ cảnh"],"implication":"1-2 câu: ý nghĩa với kinh doanh/marketing/ngành thể thao, hoặc với người đọc nói chung"},
-"en":{"lead":"...","points":["..."],"numbers":["..."],"implication":"..."}}]}
+"vi":{"what":"Chuyện gì: 1-2 câu nêu sự kiện chính","why":"Vì sao quan trọng với tôi: 1-2 câu về tác động tới người đọc (kinh doanh, marketing, ngành đồ thể thao, tiêu dùng, hoặc quyết định cá nhân)","details":["Chi tiết đáng nhớ: 2-4 ý ngắn, ưu tiên con số, tên riêng, mốc thời gian"]},
+"en":{"what":"...","why":"...","details":["..."]}}]}
 
 Quy tắc:
-- Tiếng Việt tự nhiên, chính xác, giữ nguyên tên riêng; mỗi ý tối đa 35 từ.
-- Bọc các từ khóa quan trọng nhất (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**, 1-3 cụm mỗi ý.
-- Chỉ dùng thông tin có trong văn bản, KHÔNG bịa. Văn bản ngắn thì viết ít ý hơn; "numbers" để [] nếu không có số liệu.
+- Tiếng Việt tự nhiên, chính xác, giữ nguyên tên riêng; mỗi câu tối đa 35 từ.
+- Bọc 1-3 từ khóa quan trọng nhất mỗi câu (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**.
+- Chỉ dùng thông tin có trong văn bản, KHÔNG bịa. Văn bản ngắn thì "details" ít ý hơn.
+- "why" phải cụ thể, không chung chung kiểu "đáng chú ý" hay "cần theo dõi".
+- Nếu bài có phần "NGUỒN KHÁC" thì tổng hợp thông tin từ tất cả nguồn thành một bản tóm tắt chung.
 - title_vi: tiêu đề tiếng Việt ngắn gọn, rõ nghĩa, không giật tít.
 
 BÀI:
-${items.map((it, i) => `### [${i}] ${it.source} — ${it.title_orig}\n${(it.text || it.snippet || '').slice(0, 4000)}`).join('\n\n')}`;
+${items.map((it, i) => `### [${i}] ${it.source} — ${it.title_orig}\n${(it.text || it.snippet || '').slice(0, 4000)}${(it.others || []).length ? '\nNGUỒN KHÁC:\n' + it.others.map((o) => `- (${o.source}) ${o.title_orig}${o.snippet ? ': ' + o.snippet.slice(0, 300) : ''}`).join('\n') : ''}`).join('\n\n')}`;
 }
 
 const clean = (s) => (typeof s === 'string' ? s.trim() : '');
+const list = (a, n) => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, n);
 export function normalizeSummary(s = {}) {
-  return {
-    lead: clean(s.lead),
-    points: (Array.isArray(s.points) ? s.points : []).map(clean).filter(Boolean).slice(0, 6),
-    numbers: (Array.isArray(s.numbers) ? s.numbers : []).map(clean).filter(Boolean).slice(0, 5),
-    implication: clean(s.implication),
-  };
+  const what = clean(s.what || s.lead);
+  return { what, why: clean(s.why || s.implication), details: list(s.details || [...(s.points || []), ...(s.numbers || [])], 5), lead: what };
 }
 export const normTopic = (t) => (TOPICS.includes(t) ? t : 'doi-song');
 export const normImportance = (n) => Math.max(1, Math.min(5, Math.round(Number(n) || 2)));

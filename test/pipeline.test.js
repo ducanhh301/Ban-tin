@@ -70,6 +70,9 @@ test('collect: lọc tin cũ, gộp trùng, bỏ tin rác, tóm tắt tin quan t
   assert.equal(arts.length, 2, 'một tin lãi suất + một tin pickleball');
   const rate = arts.find((a) => a.topic === 'kinh-te');
   assert.equal(rate.cluster_size, 2, 'tin trùng được gộp');
+  assert.equal(rate.sources.length, 1, 'cùng một báo chỉ ghi một nguồn');
+  assert.match(aiPrompts[1], /NGUỒN KHÁC:\n- \(BBC World\)/, 'AI nhận nội dung nguồn khác để tóm tắt chung');
+  assert.equal(rate.others, undefined);
   assert.ok(!arts.find((a) => /Celebrity|Old story/.test(a.title_orig)));
   const pb = arts.find((a) => a.topic === 'kinh-doanh');
   assert.deepEqual(pb.follows, ['Pickleball']);

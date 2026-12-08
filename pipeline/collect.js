@@ -89,7 +89,15 @@ export async function collect() {
     it.follows = [...new Set([...(it.follow ? [it.follow] : []), ...matchFollows(`${it.title_orig} ${it.keywords.join(' ')}`, FOLLOWS)])];
     const worth = it.importance >= 3 || it.follows.length;
     const dup = worth && findDuplicate(it, pool);
-    if (dup) { dup.cluster_size = (dup.cluster_size || 1) + 1; seen[it.id] = now; continue; }
+    if (dup) {
+      // Gộp tin trùng: một mục, ghi thêm nguồn; tin chưa tóm tắt thì đưa nội dung nguồn khác cho AI tổng hợp
+      dup.cluster_size = (dup.cluster_size || 1) + 1;
+      dup.sources = [...(dup.sources || [{ name: dup.source, url: dup.url }]), { name: it.source, url: it.url }]
+        .filter((x, k, arr) => arr.findIndex((y) => y.name === x.name) === k).slice(0, 8);
+      if (toSummarize.includes(dup)) (dup.others ||= []).push({ source: it.source, title_orig: it.title_orig, snippet: it.snippet });
+      seen[it.id] = now;
+      continue;
+    }
     if (!worth) { seen[it.id] = now; continue; }
     if (toSummarize.length >= MAX_SUMMARIES_PER_RUN) continue; // để lần sau
     toSummarize.push(it);
@@ -114,7 +122,7 @@ export async function collect() {
           summary_vi: normalizeSummary(r.vi),
           summary_en: normalizeSummary(r.en),
         });
-        delete it.text; delete it.follow; delete it.snippet;
+        delete it.text; delete it.follow; delete it.snippet; delete it.others;
         ready.push(it);
         seen[it.id] = now;
       }

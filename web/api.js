@@ -78,3 +78,16 @@ export async function listMuted() { return LS.get('muted', []); }
 export async function muteKeyword(k, on = true) { const m = new Set(LS.get('muted', [])); on ? m.add(k) : m.delete(k); LS.set('muted', [...m]); }
 
 export const ntfyTopic = () => (window.APP_CONFIG || {}).ntfyTopic;
+
+// 👍/👎 trên từng tin: {id: 1 | -1}
+export async function getVotes() { return LS.get('votes', {}); }
+export async function setVote(id, v) {
+  const m = LS.get('votes', {});
+  if (v) m[id] = v; else delete m[id];
+  LS.set('votes', m);
+  // lưu kèm từ khóa + chủ đề để vẫn học được khi tin cũ đã bị dọn
+  const a = await getArticle(id);
+  if (a) { const meta = LS.get('voteMeta', {}); meta[id] = { topic: a.topic, keywords: a.keywords || [], ts: new Date().toISOString() }; LS.set('voteMeta', meta); }
+  await logEvent(id, v > 0 ? 'like' : v < 0 ? 'dislike' : 'unvote');
+}
+export async function getVoteMeta() { return LS.get('voteMeta', {}); }

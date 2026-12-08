@@ -9,8 +9,8 @@ const TOPICS = {
   'doi-song': { vi: 'Đời sống', en: 'Life' },
 };
 const T = {
-  vi: { morning: 'Bản tin sáng', evening: 'Bản tin tối', all: 'Tất cả', read: 'đã đọc', items: 'tin', points: 'Ý chính', numbers: 'Số liệu chính', impl: 'Ý nghĩa với kinh doanh', save: 'Lưu bài', saved: 'Đã lưu', notInt: 'Không quan tâm', original: 'Đọc bài gốc', sources: 'nguồn', back: 'Quay lại', important: 'Quan trọng', urgent: 'Khẩn', empty: 'Chưa có tin nào.', searchPh: 'Tìm tin, người, công ty…' },
-  en: { morning: 'Morning brief', evening: 'Evening brief', all: 'All', read: 'read', items: 'stories', points: 'Key points', numbers: 'Key numbers', impl: 'Why it matters for business', save: 'Save', saved: 'Saved', notInt: 'Not interested', original: 'Read original', sources: 'sources', back: 'Back', important: 'Important', urgent: 'Urgent', empty: 'No stories yet.', searchPh: 'Search stories, people, companies…' },
+  vi: { morning: 'Bản tin sáng', evening: 'Bản tin tối', all: 'Tất cả', read: 'đã đọc', items: 'tin', what: 'Chuyện gì', why: 'Vì sao quan trọng với tôi', details: 'Chi tiết đáng nhớ', like: 'Hay', dislike: 'Không hợp', save: 'Lưu bài', saved: 'Đã lưu', notInt: 'Không quan tâm', original: 'Đọc bài gốc', sources: 'nguồn', back: 'Quay lại', important: 'Quan trọng', urgent: 'Khẩn', empty: 'Chưa có tin nào.', searchPh: 'Tìm tin, người, công ty…' },
+  en: { morning: 'Morning brief', evening: 'Evening brief', all: 'All', read: 'read', items: 'stories', what: 'What happened', why: 'Why it matters to me', details: 'Key details', like: 'Useful', dislike: 'Not for me', save: 'Save', saved: 'Saved', notInt: 'Not interested', original: 'Read original', sources: 'sources', back: 'Back', important: 'Important', urgent: 'Urgent', empty: 'No stories yet.', searchPh: 'Search stories, people, companies…' },
 };
 
 const state = {
@@ -28,7 +28,40 @@ const t = (k) => T[state.lang][k];
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hl = (s = '') => esc(s).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>');
 const plain = (s = '') => String(s).replace(/\*\*/g, '');
-const summary = (a) => (state.lang === 'en' ? a.summary_en : a.summary_vi) || a.summary_vi || {};
+function summary(a) {
+  const s = (state.lang === 'en' ? a.summary_en : a.summary_vi) || a.summary_vi || {};
+  return { what: s.what || s.lead || '', why: s.why || s.implication || '', details: s.details || [...(s.points || []), ...(s.numbers || [])] };
+}
+const sourceNames = (a) => (a.sources || [{ name: a.source }]).map((x) => x.name);
+const votesState = { map: {} };
+const voteBtns = (id) => { const v = votesState.map[id] || 0; return `<span class="votes"><button class="vote up ${v > 0 ? 'on' : ''}" data-v="1" data-id="${id}" aria-label="${t('like')}">👍</button><button class="vote down ${v < 0 ? 'on' : ''}" data-v="-1" data-id="${id}" aria-label="${t('dislike')}">👎</button></span>`; };
+async function onVote(btn) {
+  const id = btn.dataset.id, v = Number(btn.dataset.v);
+  const next = votesState.map[id] === v ? 0 : v;
+  if (next) votesState.map[id] = next; else delete votesState.map[id];
+  document.querySelectorAll(`.vote[data-id="${id}"]`).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === next));
+  await api.setVote(id, next);
+  if (next) toast(next > 0 ? 'Đã ghi nhận: tin kiểu này sẽ lên đầu' : 'Đã ghi nhận: tin kiểu này sẽ xuống dưới');
+}
+// Điểm sở thích từ 👍/👎 + hành vi đọc: trong khoảng −1.5…+1.5, cộng vào mức quan trọng khi xếp tin
+async function preferenceScorer() {
+  const [events, muted, all, votes, vmeta] = await Promise.all([api.recentEvents(), api.listMuted(), api.allArticles(), api.getVotes(), api.getVoteMeta()]);
+  const kwOf = new Map(all.map((a) => [a.id, a.keywords || []]));
+  for (const [id, m] of Object.entries(vmeta)) if (!kwOf.has(id)) kwOf.set(id, m.keywords);
+  const kw = new Map(interestScores(events.filter((e) => !['like', 'dislike', 'unvote'].includes(e.action)), kwOf, muted, true));
+  const topic = {};
+  for (const [id, v] of Object.entries(votes)) {
+    const m = vmeta[id]; if (!m) continue;
+    topic[m.topic] = (topic[m.topic] || 0) + v;
+    for (const k of m.keywords) if (!muted.includes(k)) kw.set(k, (kw.get(k) || 0) + 5 * v);
+  }
+  const maxKw = Math.max(1, ...[...kw.values()].map(Math.abs));
+  return (a) => {
+    const k = (a.keywords || []).reduce((s, x) => s + (kw.get(x) || 0), 0) / maxKw;
+    const tp = Math.tanh((topic[a.topic] || 0) / 3);
+    return Math.max(-1.5, Math.min(1.5, 0.9 * Math.max(-1, Math.min(1, k)) + 0.9 * tp));
+  };
+}
 const title = (a) => (state.lang === 'en' ? a.title_en : a.title_vi) || a.title_vi || a.title_orig;
 function ago(iso) {
   if (!iso) return '';
@@ -90,12 +123,14 @@ function itemHTML(a, { check = true } = {}) {
     <a class="item-body" href="#/a/${a.id}">
       <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(f)}</span>`).join('')}</div>
       <h3>${esc(title(a))}</h3>
-      ${s.lead ? `<p class="lead">${esc(plain(s.lead))}</p>` : ''}
-      <div class="src">${esc(a.source)}${a.cluster_size > 1 ? ` · ${a.cluster_size} ${t('sources')}` : ''} · ${ago(a.published_at || a.created_at)}${state.saved.has(a.id) ? ' · ★' : ''}</div>
+      ${s.what ? `<p class="lead">${esc(plain(s.what))}</p>` : ''}
+      <div class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${esc(sourceNames(a).slice(0, 3).join(', '))}` : esc(a.source)} · ${ago(a.published_at || a.created_at)}${state.saved.has(a.id) ? ' · ★' : ''}</div>
     </a>
+    ${voteBtns(a.id)}
   </li>`;
 }
 function bindList(root) {
+  root.querySelectorAll('.vote').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); onVote(b); }));
   root.querySelectorAll('.check').forEach((b) =>
     b.addEventListener('click', (e) => { e.preventDefault(); toggleRead(b.closest('.item').dataset.id, b); })
   );
@@ -110,10 +145,9 @@ async function renderDigest(id) {
   const order = new Map(d.article_ids.map((x, i) => [x, i]));
   arts.sort((a, b) => order.get(a.id) - order.get(b.id));
   // Ưu tiên tin khớp sở thích đọc trên máy này (trong cùng mức quan trọng)
-  const [events, muted, all] = await Promise.all([api.recentEvents(), api.listMuted(), api.allArticles()]);
-  const top = new Map(interestScores(events, new Map(all.map((a) => [a.id, a.keywords || []])), muted));
-  const boost = (a) => (a.keywords || []).reduce((s, k) => s + (top.get(k) || 0), 0);
-  arts.sort((a, b) => (b.importance - a.importance) || (boost(b) - boost(a)) || (order.get(a.id) - order.get(b.id)));
+  const pref = await preferenceScorer();
+  const score = new Map(arts.map((a) => [a.id, a.importance + pref(a)]));
+  arts.sort((a, b) => (score.get(b.id) - score.get(a.id)) || (order.get(a.id) - order.get(b.id)));
 
   const counts = {};
   arts.forEach((a) => (counts[a.topic] = (counts[a.topic] || 0) + 1));
@@ -161,15 +195,14 @@ async function renderArticle(id) {
       <button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#/')">← ${t('back')}</button>
       <div class="item-meta">${topicTag(a.topic)}${importanceBadge(a.importance)}${(a.follows || []).map((f) => `<span class="fol">@${esc(f)}</span>`).join('')}</div>
       <h1>${esc(title(a))}</h1>
-      <div class="src">${esc(a.source)}${a.cluster_size > 1 ? ` · ${a.cluster_size} ${t('sources')} đưa tin` : ''} · ${ago(a.published_at || a.created_at)}</div>
-      ${s.lead ? `<p class="d-lead">${hl(s.lead)}</p>` : ''}
-      ${s.points?.length ? `<h2>${t('points')}</h2><ol class="points">${s.points.map((p) => `<li>${hl(p)}</li>`).join('')}</ol>` : ''}
-      ${s.numbers?.length ? `<h2>${t('numbers')}</h2><div class="numbers">${s.numbers.map((n) => `<div class="num">${hl(n)}</div>`).join('')}</div>` : ''}
-      ${s.implication ? `<div class="impl"><h2>${t('impl')}</h2><p>${hl(s.implication)}</p></div>` : ''}
+      <div class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${(a.sources || [{ name: a.source, url: a.url }]).map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)).join(', ')}` : esc(a.source)} · ${ago(a.published_at || a.created_at)}</div>
+      ${s.what ? `<section class="blk b-what"><h2>${t('what')}</h2><p>${hl(s.what)}</p></section>` : ''}
+      ${s.why ? `<section class="blk b-why"><h2>${t('why')}</h2><p>${hl(s.why)}</p></section>` : ''}
+      ${s.details?.length ? `<section class="blk b-det"><h2>${t('details')}</h2><ul>${s.details.map((p) => `<li>${hl(p)}</li>`).join('')}</ul></section>` : ''}
       ${a.keywords?.length ? `<div class="kw">${a.keywords.map((k) => `<button class="kwb" data-k="${esc(k)}">#${esc(k)}</button>`).join('')}</div><p class="hint">Chạm từ khóa để theo dõi.</p>` : ''}
       <div class="actions">
         <button id="save" class="btn ${isSaved ? 'on' : ''}">${isSaved ? '★ ' + t('saved') : '☆ ' + t('save')}</button>
-        <button id="dismiss" class="btn ghost">${t('notInt')}</button>
+        ${voteBtns(id)}
         <a class="btn ghost" href="${esc(a.url)}" target="_blank" rel="noopener">${t('original')} ↗</a>
       </div>
       ${state.lang === 'vi' ? `<details class="orig"><summary>Tiêu đề gốc</summary>${esc(a.title_orig)}</details>` : ''}
@@ -188,10 +221,7 @@ async function renderArticle(id) {
     await api.setSaved(id, on);
     toast(on ? 'Đã lưu bài' : 'Đã bỏ lưu');
   });
-  $('#dismiss').addEventListener('click', async () => {
-    await api.logEvent(id, 'dismiss');
-    toast('Đã ghi nhận. Tin tương tự sẽ ít xuất hiện hơn.');
-  });
+  view.querySelectorAll('.vote').forEach((b) => b.addEventListener('click', () => onVote(b)));
   view.querySelectorAll('.kwb').forEach((b) => b.addEventListener('click', async () => {
     const k = b.dataset.k;
     const follows = await api.listFollows();
@@ -208,7 +238,7 @@ async function renderList(heading, arts, sub = '') {
 }
 
 // ---------- màn hình: theo dõi ----------
-function interestScores(events, kwMap, muted) {
+function interestScores(events, kwMap, muted, keepNegative = false) {
   const W = { open: 1, read: 1, save: 4, unsave: -4, dismiss: -5 };
   const m = new Set(muted), sc = new Map();
   for (const e of events) {
@@ -218,6 +248,7 @@ function interestScores(events, kwMap, muted) {
     const decay = Math.pow(0.5, (Date.now() - Date.parse(e.ts)) / 86400e3 / 14);
     for (const k of kwMap.get(e.article_id) || []) if (!m.has(k)) sc.set(k, (sc.get(k) || 0) + w * decay);
   }
+  if (keepNegative) return [...sc.entries()];
   return [...sc.entries()].filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 20);
 }
 async function renderFollows() {
@@ -316,7 +347,7 @@ async function start() {
   setLang(state.lang);
   $('#lang').addEventListener('click', () => { setLang(state.lang === 'vi' ? 'en' : 'vi'); route(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  [state.saved] = await Promise.all([api.savedIds(), loadReadState()]);
+  [state.saved, votesState.map] = await Promise.all([api.savedIds(), api.getVotes(), loadReadState()]);
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushDwell());
   await route();

@@ -52,6 +52,7 @@ test('khớp đối tượng theo dõi', () => {
   assert.deepEqual(matchFollows('Federal Reserve signals pause', [{ label: 'Fed', query: 'Federal Reserve' }, { label: 'Nike' }]), ['Fed']);
 });
 
-test('chuẩn hóa tóm tắt khi AI trả thiếu trường', () => {
-  assert.deepEqual(normalizeSummary({ lead: ' x ', points: ['a', '', 'b'] }), { lead: 'x', points: ['a', 'b'], numbers: [], implication: '' });
+test('chuẩn hóa tóm tắt 3 phần, chấp nhận cả định dạng cũ', () => {
+  assert.deepEqual(normalizeSummary({ what: ' x ', why: 'y', details: ['a', '', 'b'] }), { what: 'x', why: 'y', details: ['a', 'b'], lead: 'x' });
+  assert.deepEqual(normalizeSummary({ lead: 'x', points: ['a'], numbers: ['1'], implication: 'y' }), { what: 'x', why: 'y', details: ['a', '1'], lead: 'x' });
 });
