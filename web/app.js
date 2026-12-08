@@ -177,7 +177,6 @@ function itemHTML(a) {
         <h3>${esc(title(a))}</h3>
         ${s.what ? `<p class="lead">${esc(plain(s.what))}</p>` : ''}
       </a>
-      ${s.why ? `<p class="why-line"><b>${t('why')}</b>${esc(plain(s.why))}</p>` : ''}
       <div class="item-foot">
         <span class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ${esc(sourceNames(a).slice(0, 3).join(', '))}` : esc(a.source)} · ${ago(stamp(a))}${state.saved.has(a.id) ? ' · ★' : ''}${api.inBrain(a.id) ? ' · <span class="in-brain" title="Đã vào bộ não">◆</span>' : ''}</span>
         ${voteBtns(a.id)}
@@ -700,12 +699,23 @@ async function renderSettings() {
   const theme = localStorage.getItem('theme') || 'auto';
   const m = await api.meta();
   const key = api.geminiKey();
+  const sync = api.syncToken();
+  const si = api.syncInfo();
   view.innerHTML = `
     <header class="page-h"><h1>Cài đặt</h1></header>
     <div class="card">
       <h3>Ô hỏi AI trong bài viết</h3>
       <p>${key ? 'Đang bật bằng khóa Gemini của anh (lưu trên thiết bị này).' : 'Dán khóa Gemini miễn phí (khóa "Ban-tin" trên Google AI Studio) để hỏi AI ngay trong từng bài. Khóa chỉ lưu trên thiết bị này.'}</p>
       <form id="keyf" class="keyf"><input name="k" type="password" autocomplete="off" placeholder="${key ? '•••••••• đã lưu' : 'Dán khóa Gemini (AIza…)'}" /><button class="btn">Lưu</button>${key ? '<button type="button" id="delk" class="btn ghost">Xóa khóa</button>' : ''}</form>
+    </div>
+    <div class="card">
+      <h3>Đồng bộ điện thoại ↔ PC</h3>
+      ${sync ? `<p>Đang bật. Bộ não, bài đã đọc, 👍/👎, bài lưu, phân tích tài liệu và khóa Gemini tự đồng bộ giữa các máy dùng chung mã này${si.at ? `, lần cuối ${ago(si.at)}` : ''}.</p>
+      <div class="keyf"><button id="syncnow" class="btn">Đồng bộ ngay</button><button id="syncoff" class="btn ghost">Tắt trên máy này</button></div>`
+      : `<p>Làm 1 lần, dùng cùng một mã cho cả điện thoại và PC:</p>
+      <p><b>1.</b> <a href="${api.TOKEN_URL}" target="_blank" rel="noopener">Mở trang tạo mã GitHub</a>, kéo xuống bấm <b>Generate token</b>, chép mã (github_pat_…).<br><b>2.</b> Dán mã vào ô dưới và bấm Lưu. Sang máy kia dán đúng mã đó.</p>
+      <form id="syncf" class="keyf"><input name="k" type="password" autocomplete="off" placeholder="Dán mã GitHub (github_pat_…)" /><button class="btn">Lưu</button></form>
+      <p class="muted small">Dữ liệu nằm trong một Gist bí mật trên tài khoản GitHub của anh và được mã hóa bằng chính mã này, không ai khác đọc được.</p>`}
     </div>
     <div class="card">
       <h3>Ngôn ngữ tóm lược</h3>
@@ -719,8 +729,20 @@ async function renderSettings() {
       <h3>Cài app lên điện thoại</h3>
       <p><b>iPhone:</b> mở bằng Safari, nút Chia sẻ, chọn "Thêm vào MH chính".<br><b>Android:</b> Chrome, menu ⋮, chọn "Cài đặt ứng dụng".</p>
     </div>
-    <p class="muted small">${api.DEMO ? 'Đang hiển thị dữ liệu mẫu.' : `Tin cập nhật mỗi giờ, lần cuối ${m.updated_at ? ago(m.updated_at) : '—'}. Bài lưu, bộ não và lịch sử đọc nằm trên thiết bị này.`}</p>`;
+    <p class="muted small">${api.DEMO ? 'Đang hiển thị dữ liệu mẫu.' : `Tin cập nhật mỗi giờ, lần cuối ${m.updated_at ? ago(m.updated_at) : '—'}. ${sync ? 'Dữ liệu cá nhân được đồng bộ qua Gist bí mật.' : 'Bài lưu, bộ não và lịch sử đọc đang chỉ nằm trên thiết bị này.'}`}</p>`;
   $('#keyf').addEventListener('submit', (e) => { e.preventDefault(); const k = e.target.k.value.trim(); if (!k) return; api.setGeminiKey(k); toast('Đã lưu khóa, ô hỏi AI đã bật'); renderSettings(); });
+  $('#syncf')?.addEventListener('submit', async (e) => {
+    e.preventDefault(); const k = e.target.k.value.trim(); if (!k) return;
+    toast('Đang đồng bộ…');
+    try { await api.setSyncToken(k); await reloadLocal(); toast('Đã bật đồng bộ'); }
+    catch (err) { api.setSyncToken(''); toast(err.message || 'Không đồng bộ được'); }
+    renderSettings();
+  });
+  $('#syncnow')?.addEventListener('click', async () => {
+    try { await api.syncNow(); await reloadLocal(); toast('Đã đồng bộ'); } catch (err) { toast(err.message || 'Không đồng bộ được'); }
+    renderSettings();
+  });
+  $('#syncoff')?.addEventListener('click', () => { api.setSyncToken(''); toast('Đã tắt đồng bộ trên máy này'); renderSettings(); });
   $('#delk')?.addEventListener('click', () => { api.setGeminiKey(''); toast('Đã xóa khóa'); renderSettings(); });
   view.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { setLang(b.dataset.lang); route(); }));
   view.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem('theme', b.dataset.theme); applyTheme(); renderSettings(); }));
@@ -773,6 +795,9 @@ async function route() {
   renderSide(key).catch(console.error);
 }
 
+async function reloadLocal() {
+  [state.saved, votesState.map] = await Promise.all([api.savedIds(), api.getVotes(), loadReadState()]);
+}
 async function start() {
   applyTheme();
   setLang(state.lang);
@@ -780,12 +805,17 @@ async function start() {
   $('#menu').addEventListener('click', () => { document.body.classList.add('menu-open'); $('#scrim').hidden = false; });
   $('#scrim').addEventListener('click', closeMenu);
   if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  [state.saved, votesState.map] = await Promise.all([api.savedIds(), api.getVotes(), loadReadState()]);
+  // có mã đồng bộ: lấy dữ liệu mới nhất từ máy kia trước (tối đa 5 giây, mất mạng thì dùng dữ liệu trên máy)
+  if (api.syncToken()) await Promise.race([api.syncNow().catch(() => false), new Promise((r) => setTimeout(r, 5000))]);
+  await reloadLocal();
   // bài đã vào bộ não trước khi được viết lại bản đủ cấu trúc: cập nhật bài học
   const all = await api.allArticles();
   for (const it of Object.values(api.getBrain())) if ((it.v || 1) < 3) { const a = all.find((x) => x.id === it.id); if (a && a.v >= 3) api.addToBrain(a); }
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushDwell());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') return flushDwell();
+    if (api.syncToken()) api.syncNow().then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } }).catch(() => {});
+  });
   await route();
   if (api.DEMO) $('#demo-banner').hidden = false;
 }
