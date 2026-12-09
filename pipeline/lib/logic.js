@@ -49,11 +49,16 @@ export function shouldAlert(a, top, { vnHour, alertsToday, maxPerDay = 3 }) {
 }
 
 // Tìm tin trùng sự kiện trong các tin gần đây
+// Chỉ gộp khi cùng một sự kiện: cùng cụm VÀ đăng cách nhau không quá 8 giờ.
+// Diễn biến mới của một câu chuyện kéo dài (vd. trả đũa sau vụ không kích hôm trước) thành bài mới, không bị chìm vào bài cũ.
+export const SAME_EVENT_HOURS = 8;
 export function findDuplicate(item, recent) {
   const label = (item.cluster || '').toLowerCase().trim();
   const tk = tokens(item.title_orig);
+  const t = Date.parse(item.published_at || '') || Date.now();
+  const near = (r) => Math.abs(t - (Date.parse(r.published_at || r.created_at || '') || t)) <= SAME_EVENT_HOURS * 3600e3;
   return recent.find(
-    (r) => (label && r.cluster && r.cluster.toLowerCase().trim() === label) || jaccard(tk, tokens(r.title_orig)) >= 0.5
+    (r) => near(r) && ((label && r.cluster && r.cluster.toLowerCase().trim() === label) || jaccard(tk, tokens(r.title_orig)) >= 0.5)
   );
 }
 
