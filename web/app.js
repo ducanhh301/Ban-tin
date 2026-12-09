@@ -699,7 +699,8 @@ async function renderSettings() {
   const theme = localStorage.getItem('theme') || 'auto';
   const m = await api.meta();
   const key = api.geminiKey();
-  const sync = api.syncToken();
+  const sync = api.syncEnabled();
+  const viaClaude = !api.syncToken() && api.inClaude();
   const si = api.syncInfo();
   view.innerHTML = `
     <header class="page-h"><h1>Cài đặt</h1></header>
@@ -710,9 +711,9 @@ async function renderSettings() {
     </div>
     <div class="card">
       <h3>Đồng bộ điện thoại ↔ PC</h3>
-      ${sync ? `<p>Đang bật. Bộ não, bài đã đọc, 👍/👎, bài lưu, phân tích tài liệu và khóa Gemini tự đồng bộ giữa các máy${si.at ? `, lần cuối ${ago(si.at)}` : ''}.</p>
+      ${sync ? `<p>Đang bật. Bộ não, bài đã đọc, 👍/👎, bài lưu, phân tích tài liệu${viaClaude ? '' : ' và khóa Gemini'} tự đồng bộ giữa các máy${viaClaude ? ' qua tài khoản Claude của anh, không cần cài gì' : ''}${si.at ? `, lần cuối ${ago(si.at)}` : ''}.</p>
       ${si.err && (!si.at || si.errAt > si.at) ? `<p class="small" style="color:#c0392b">Lần đồng bộ gần nhất bị lỗi: ${esc(si.err)}</p>` : ''}
-      <div class="keyf"><button id="syncnow" class="btn">Đồng bộ ngay</button><button id="syncoff" class="btn ghost">Tắt trên máy này</button></div>`
+      <div class="keyf"><button id="syncnow" class="btn">Đồng bộ ngay</button>${viaClaude ? '' : '<button id="syncoff" class="btn ghost">Tắt trên máy này</button>'}</div>`
       : `<p>Làm 1 lần, dùng cùng một mã cho cả điện thoại và PC:</p>
       <p><b>1.</b> <a href="${api.TOKEN_URL}" target="_blank" rel="noopener">Mở trang tạo mã GitHub</a>, kéo xuống bấm <b>Generate token</b>, chép mã (github_pat_…).<br><b>2.</b> Dán mã vào ô dưới và bấm Lưu. Làm tương tự trên máy kia (dùng lại mã này hoặc tạo mã mới đều được).</p>
       <p class="muted small">iPhone: nếu anh mở app từ biểu tượng ở màn hình chính thì dán mã ngay trong app đó, vì Safari và app ngoài màn hình chính lưu dữ liệu riêng.</p>
@@ -731,7 +732,7 @@ async function renderSettings() {
       <h3>Cài app lên điện thoại</h3>
       <p><b>iPhone:</b> mở bằng Safari, nút Chia sẻ, chọn "Thêm vào MH chính".<br><b>Android:</b> Chrome, menu ⋮, chọn "Cài đặt ứng dụng".</p>
     </div>
-    <p class="muted small">${api.DEMO ? 'Đang hiển thị dữ liệu mẫu.' : `Tin cập nhật mỗi giờ, lần cuối ${m.updated_at ? ago(m.updated_at) : '—'}. ${sync ? 'Dữ liệu cá nhân được đồng bộ qua Gist bí mật.' : 'Bài lưu, bộ não và lịch sử đọc đang chỉ nằm trên thiết bị này.'}`}</p>`;
+    <p class="muted small">${api.DEMO ? 'Đang hiển thị dữ liệu mẫu.' : `Tin cập nhật mỗi giờ, lần cuối ${m.updated_at ? ago(m.updated_at) : '—'}. ${sync ? (viaClaude ? 'Dữ liệu cá nhân được đồng bộ qua tài khoản Claude.' : 'Dữ liệu cá nhân được đồng bộ qua Gist bí mật.') : 'Bài lưu, bộ não và lịch sử đọc đang chỉ nằm trên thiết bị này.'}`}</p>`;
   $('#keyf').addEventListener('submit', (e) => { e.preventDefault(); const k = e.target.k.value.trim(); if (!k) return; api.setGeminiKey(k); toast('Đã lưu khóa, ô hỏi AI đã bật'); renderSettings(); });
   $('#syncf')?.addEventListener('submit', async (e) => {
     e.preventDefault(); const k = e.target.k.value.trim(); if (!k) return;
@@ -808,7 +809,12 @@ async function start() {
   $('#scrim').addEventListener('click', closeMenu);
   if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   // có mã đồng bộ: lấy dữ liệu mới nhất từ máy kia trước (tối đa 5 giây, mất mạng thì dùng dữ liệu trên máy)
-  if (api.syncToken()) await Promise.race([api.syncNow().catch((e) => { toast('Chưa đồng bộ được: ' + e.message); return false; }), new Promise((r) => setTimeout(r, 5000))]);
+  if (api.syncEnabled()) {
+    const first = api.syncNow().catch((e) => { toast('Chưa đồng bộ được: ' + e.message); return false; });
+    const late = await Promise.race([first.then(() => false), new Promise((r) => setTimeout(() => r(true), 5000))]);
+    // mạng/kho dữ liệu chậm: khi xong thì vẽ lại bằng dữ liệu mới
+    if (late) first.then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } });
+  }
   await reloadLocal();
   // bài đã vào bộ não trước khi được viết lại bản đủ cấu trúc: cập nhật bài học
   const all = await api.allArticles();
@@ -816,10 +822,10 @@ async function start() {
   window.addEventListener('hashchange', route);
   window.addEventListener('pagehide', () => api.flushSync());
   // đang mở app thì cứ 2 phút lấy dữ liệu mới từ máy kia
-  setInterval(() => { if (document.visibilityState === 'visible' && api.syncToken()) api.syncNow().then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } }).catch(() => {}); }, 120000);
+  setInterval(() => { if (document.visibilityState === 'visible' && api.syncEnabled()) api.syncNow().then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } }).catch(() => {}); }, 120000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { flushDwell(); api.flushSync(); return; }
-    if (api.syncToken()) api.syncNow().then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } }).catch(() => {});
+    if (api.syncEnabled()) api.syncNow().then(async (ch) => { if (ch && !location.hash.startsWith('#/a/')) { await reloadLocal(); route(); } }).catch(() => {});
   });
   await route();
   if (api.DEMO) $('#demo-banner').hidden = false;

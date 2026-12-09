@@ -294,7 +294,7 @@ let applying = false;
 function touched(k) {
   if (applying || !SYNC_KEYS.includes(k)) return;
   const ts = raw('syncTs', {}); ts[k] = Date.now(); rawSet('syncTs', ts);
-  if (syncToken()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncNow().catch(() => {}); }, 2500); }
+  if (syncEnabled()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncNow().catch(() => {}); }, 2500); }
 }
 async function cryptoKey(secret) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('app-news:' + secret));
@@ -399,7 +399,7 @@ export function syncNow() {
   if (syncing) return syncing;
   syncing = (async () => {
     const token = syncToken();
-    if (!token) return false;
+    if (!token) return inClaude() ? syncClaude() : false;
     // bản trước mã hóa theo từng mã: gộp cộng dồn một lần để cứu dữ liệu của cả hai máy
     if (!raw('syncV2', false)) { rawSet('syncFirst', true); rawSet('syncV2', true); }
     const secret = await accountSecret(token);
@@ -429,6 +429,38 @@ export function syncNow() {
     return changed;
   })().catch((e) => { rawSet('syncInfo', { ...syncInfo(), err: e.message || String(e), errAt: new Date().toISOString() }); throw e; }).finally(() => { syncing = null; });
   return syncing;
+}
+// Trong khung xem của Claude: đồng bộ qua kho dữ liệu riêng của tài khoản Claude (không cần mã gì).
+// Mỗi mục một tài liệu {json, ts} trong data/users/<id>/sync; khóa Gemini không gửi lên.
+export const inClaude = () => !!window.claude?.use;
+export const syncEnabled = () => !!syncToken() || inClaude();
+let dbP = null;
+function claudeDb() {
+  if (!dbP) dbP = (async () => {
+    const t = (ms) => new Promise((r) => setTimeout(() => r(null), ms));
+    const [db, user] = await Promise.all([Promise.race([window.claude.use('db'), t(20000)]), Promise.race([window.claude.use('user'), t(20000)])]);
+    if (!db || !user) throw new Error('Kho dữ liệu của Claude chưa sẵn sàng (cần đăng nhập Claude)');
+    return db.collection('data/users/' + (await user.id()) + '/lists/sync');
+  })().catch((e) => { dbP = null; throw e; });
+  return dbP;
+}
+async function syncClaude() {
+  const col = await claudeDb();
+  if (!raw('syncV2db', false)) { rawSet('syncFirst', true); rawSet('syncV2db', true); }
+  const snap = await col.get();
+  const remote = {};
+  for (const d of snap.docs) { const x = d.data(); try { remote[x.k || d.id] = { v: JSON.parse(x.json), ts: x.ts || 0 }; } catch {} }
+  delete remote.geminiKey;
+  const first = raw('syncFirst', false);
+  const changed = first ? unionInto(remote) : mergeInto(remote);
+  if (first) rawSet('syncFirst', false);
+  const mine = localSnapshot();
+  for (const [k, x] of Object.entries(mine)) {
+    if (k === 'geminiKey') continue;
+    if (!remote[k] || remote[k].ts !== x.ts || (k === 'events' && (remote[k].v || []).length !== x.v.length)) await col.doc(k).set({ k, json: JSON.stringify(x.v), ts: x.ts });
+  }
+  rawSet('syncInfo', { at: new Date().toISOString(), via: 'claude' });
+  return changed;
 }
 export async function setSyncToken(t) {
   rawSet('ghToken', t.trim()); rawSet('syncGist', ''); rawSet('syncInfo', {}); rawSet('syncFirst', true); rawSet('syncAcct', '');
