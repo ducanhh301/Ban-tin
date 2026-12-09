@@ -100,22 +100,24 @@ export const BRANCHES = ['Kinh tế vĩ mô', 'Tài chính & đầu tư', 'Chín
 
 export function summarizePrompt(items) {
   return `Bạn là biên tập viên viết bản tóm lược có chiều sâu cho ${READER}.
-Người đọc muốn hiểu trọn vẹn câu chuyện trong 1-2 phút mà không cần mở bài gốc: rút gọn nhưng phải đủ cấu trúc mở, thân, kết, rõ nguyên nhân và kết quả.
+Người đọc muốn hiểu trọn vẹn câu chuyện trong 1-2 phút mà không cần mở bài gốc: rút gọn nhưng mạch lạc, đủ bối cảnh, diễn biến và kết quả, rõ nguyên nhân.
 Với mỗi bài, viết bằng tiếng Việt VÀ tiếng Anh. Trả JSON đúng dạng:
 {"items":[{"i":<số thứ tự>,"title_vi":"...","title_en":"...",
 "vi":{
  "what":"Một câu tóm gọn nhất: chuyện gì xảy ra (dùng cho danh sách tin)",
- "intro":"MỞ: 2-3 câu đặt bối cảnh: ai, ở đâu, khi nào, vì sao chuyện này xuất hiện bây giờ",
- "body":["THÂN: 3-5 đoạn, mỗi đoạn 2-3 câu, theo trình tự logic: diễn biến chính, số liệu, phát biểu/quan điểm các bên, nguyên nhân"],
- "conclusion":"KẾT: 1-2 câu: kết quả, bước tiếp theo hoặc điều còn bỏ ngỏ",
- "why":"Ý NGHĨA VỚI TÔI: 2-3 câu theo góc nhìn PHÁT TRIỂN CÁ NHÂN: bài này mở ra kiến thức, kinh nghiệm, trải nghiệm, cơ hội hay cách tư duy nào cho bản thân người đọc; ảnh hưởng gì tới con đường phát triển, kỹ năng nên trau dồi, quyết định cá nhân. Tuyệt đối không viết theo góc nhìn doanh nghiệp hay một công ty cụ thể",
- "lessons":["BÀI HỌC: 1-3 bài học phát triển cá nhân (về kiến thức, kinh nghiệm, tư duy, cách ra quyết định, cơ hội, con đường phát triển), viết thành câu khái quát một cá nhân áp dụng được cho bản thân, không phải bài học cho doanh nghiệp"],
- "details":["CHI TIẾT ĐÁNG NHỚ: 3-5 ý ngắn: con số, tên riêng, mốc thời gian, trích dẫn"]
+ "intro":"2-3 câu đặt bối cảnh: ai, ở đâu, khi nào, vì sao chuyện này xuất hiện bây giờ",
+ "body":["3-5 đoạn, mỗi đoạn 2-3 câu, theo trình tự logic: diễn biến chính, số liệu, phát biểu/quan điểm các bên, nguyên nhân"],
+ "conclusion":"1-2 câu: kết quả, bước tiếp theo hoặc điều còn bỏ ngỏ",
+ "why":"2-3 câu theo góc nhìn PHÁT TRIỂN CÁ NHÂN: bài này mở ra kiến thức, kinh nghiệm, trải nghiệm, cơ hội hay cách tư duy nào cho bản thân người đọc; ảnh hưởng gì tới con đường phát triển, kỹ năng nên trau dồi, quyết định cá nhân. Tuyệt đối không viết theo góc nhìn doanh nghiệp hay một công ty cụ thể",
+ "lessons":["1-3 bài học phát triển cá nhân (về kiến thức, kinh nghiệm, tư duy, cách ra quyết định, cơ hội, con đường phát triển), viết thành câu khái quát một cá nhân áp dụng được cho bản thân, không phải bài học cho doanh nghiệp"],
+ "details":["3-5 ý ngắn: con số, tên riêng, mốc thời gian, trích dẫn"]
 },
 "en":{ cùng các khóa như trên, bằng tiếng Anh },
 "knowledge":{"branch":"<một trong: ${BRANCHES.join(' | ')}>","concepts":["2-4 khái niệm/kiến thức cốt lõi bằng tiếng Việt, chữ thường, ngắn gọn, tổng quát để nối với bài khác (ví dụ: lãi suất, chuỗi cung ứng, định giá sản phẩm, tài trợ thể thao)"]}}]}
 
 Quy tắc:
+- KHÔNG mở đầu bất kỳ đoạn nào bằng nhãn kiểu "MỞ:", "THÂN:", "KẾT:", "Ý nghĩa:", "Bài học:"; viết thẳng nội dung.
+- "why" và "lessons" không lặp lại ý của nhau: "why" nói bài này mở ra điều gì cho bản thân, "lessons" là nguyên tắc rút ra áp dụng được.
 - Tiếng Việt tự nhiên, mạch lạc, chính xác; giữ nguyên tên riêng; giải thích ngắn thuật ngữ khó trong ngoặc.
 - Bọc 1-3 từ khóa quan trọng mỗi đoạn (tên người, tổ chức, con số, sự kiện) trong **hai dấu sao**.
 - Chỉ dùng thông tin có trong văn bản, KHÔNG bịa số liệu. Nếu văn bản ngắn: viết ngắn hơn nhưng vẫn đủ các phần, có thể dùng kiến thức nền phổ biến để giải thích bối cảnh và ghi rõ đó là bối cảnh.
@@ -127,7 +129,8 @@ BÀI:
 ${items.map((it, i) => `### [${i}] ${it.source} — ${it.title_orig}\n${(it.text || it.snippet || '').slice(0, 6000)}${(it.others || []).length ? '\nNGUỒN KHÁC:\n' + it.others.map((o) => `- (${o.source}) ${o.title_orig}${o.snippet ? ': ' + o.snippet.slice(0, 300) : ''}`).join('\n') : ''}`).join('\n\n')}`;
 }
 
-const clean = (s) => (typeof s === 'string' ? s.trim() : '');
+const LABEL_RE = /^\s*(?:\*\*)?(?:MỞ(?: ĐẦU)?|THÂN(?: BÀI)?|KẾT(?: LUẬN)?|Ý NGHĨA(?: VỚI TÔI)?|BÀI HỌC(?: RÚT RA)?|CHI TIẾT(?: ĐÁNG NHỚ)?|INTRO|BODY|CONCLUSION|WHY IT MATTERS(?: TO ME)?|LESSONS?|KEY DETAILS)(?:\*\*)?\s*[:：]\s*/iu;
+const clean = (s) => (typeof s === 'string' ? s.trim().replace(LABEL_RE, '') : '');
 const list = (a, n) => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, n);
 export function normalizeSummary(s = {}) {
   const what = clean(s.what || s.lead);

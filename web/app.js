@@ -9,8 +9,8 @@ const TOPICS = {
   'doi-song': { vi: 'Đời sống', en: 'Life' },
 };
 const T = {
-  vi: { feed: 'Tin tức', all: 'Tất cả', read: 'đã đọc', items: 'tin', intro: 'Mở đầu', body: 'Diễn biến chính', conclusion: 'Kết', why: 'Ý nghĩa với tôi', lessons: 'Bài học rút ra', details: 'Chi tiết đáng nhớ', like: 'Hay', dislike: 'Không hợp', save: 'Lưu bài', saved: 'Đã lưu', original: 'Đọc bài gốc', sources: 'nguồn', back: 'Quay lại', important: 'Quan trọng', urgent: 'Khẩn', empty: 'Chưa có tin nào.', searchPh: 'Tìm tin, người, công ty…', more: 'Xem thêm', brain: 'Bộ não tri thức', savedT: 'Bài đã lưu', follows: 'Theo dõi', settings: 'Cài đặt', topics: 'Chủ đề', knowledge: 'Tri thức', reading: 'Đọc', ask: 'Hỏi AI về bài này', askPh: 'Hỏi thêm: bối cảnh, thuật ngữ, tác động…', send: 'Gửi', lessonsAll: 'Kho bài học', branch: 'Nhánh tri thức' },
-  en: { feed: 'News', all: 'All', read: 'read', items: 'stories', intro: 'Background', body: 'What happened', conclusion: 'Outcome', why: 'Why it matters to me', lessons: 'Lessons', details: 'Key details', like: 'Useful', dislike: 'Not for me', save: 'Save', saved: 'Saved', original: 'Read original', sources: 'sources', back: 'Back', important: 'Important', urgent: 'Urgent', empty: 'No stories yet.', searchPh: 'Search stories, people, companies…', more: 'Show more', brain: 'Knowledge brain', savedT: 'Saved', follows: 'Following', settings: 'Settings', topics: 'Topics', knowledge: 'Knowledge', reading: 'Read', ask: 'Ask AI about this story', askPh: 'Ask: background, terms, impact…', send: 'Send', lessonsAll: 'Lesson library', branch: 'Knowledge branch' },
+  vi: { feed: 'Tin tức', all: 'Tất cả', read: 'đã đọc', items: 'tin', intro: 'Mở đầu', body: 'Diễn biến chính', conclusion: 'Kết', why: 'Ý nghĩa với tôi', lessons: 'Bài học rút ra', takeaway: 'Ý nghĩa & bài học cho tôi', details: 'Chi tiết đáng nhớ', like: 'Hay', dislike: 'Không hợp', save: 'Lưu bài', saved: 'Đã lưu', original: 'Đọc bài gốc', sources: 'nguồn', back: 'Quay lại', important: 'Quan trọng', urgent: 'Khẩn', empty: 'Chưa có tin nào.', searchPh: 'Tìm tin, người, công ty…', more: 'Xem thêm', brain: 'Bộ não tri thức', savedT: 'Bài đã lưu', follows: 'Theo dõi', settings: 'Cài đặt', topics: 'Chủ đề', knowledge: 'Tri thức', reading: 'Đọc', ask: 'Hỏi AI về bài này', askPh: 'Hỏi thêm: bối cảnh, thuật ngữ, tác động…', send: 'Gửi', lessonsAll: 'Kho bài học', branch: 'Nhánh tri thức' },
+  en: { feed: 'News', all: 'All', read: 'read', items: 'stories', intro: 'Background', body: 'What happened', conclusion: 'Outcome', why: 'Why it matters to me', lessons: 'Lessons', takeaway: 'What it means & lessons for me', details: 'Key details', like: 'Useful', dislike: 'Not for me', save: 'Save', saved: 'Saved', original: 'Read original', sources: 'sources', back: 'Back', important: 'Important', urgent: 'Urgent', empty: 'No stories yet.', searchPh: 'Search stories, people, companies…', more: 'Show more', brain: 'Knowledge brain', savedT: 'Saved', follows: 'Following', settings: 'Settings', topics: 'Topics', knowledge: 'Knowledge', reading: 'Read', ask: 'Ask AI about this story', askPh: 'Ask: background, terms, impact…', send: 'Send', lessonsAll: 'Lesson library', branch: 'Knowledge branch' },
 };
 const DAYS_VI = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -28,11 +28,15 @@ const plain = (s = '') => String(s).replace(/\*\*/g, '');
 const enc = encodeURIComponent;
 // viết hoa chữ cái đầu khi hiển thị (khái niệm, từ khóa lưu chữ thường)
 const cap = (x = '') => { const v = String(x); return v ? v[0].toLocaleUpperCase('vi') + v.slice(1) : v; };
+// bỏ nhãn "MỞ:", "THÂN:", "KẾT:"… mà AI còn sót ở đầu đoạn (bài cũ)
+const LABEL_RE = /^\s*(?:\*\*)?(?:MỞ(?: ĐẦU)?|THÂN(?: BÀI)?|KẾT(?: LUẬN)?|Ý NGHĨA(?: VỚI TÔI)?|BÀI HỌC(?: RÚT RA)?|CHI TIẾT(?: ĐÁNG NHỚ)?|INTRO|BODY|CONCLUSION|WHY IT MATTERS(?: TO ME)?|LESSONS?|KEY DETAILS)(?:\*\*)?\s*[:：]\s*/iu;
+const unlabel = (x) => String(x || '').replace(LABEL_RE, '');
 function summary(a) {
   const s = (state.lang === 'en' ? a.summary_en : a.summary_vi) || a.summary_vi || {};
+  const L = (arr) => (arr || []).map(unlabel).filter(Boolean);
   return {
-    what: s.what || s.lead || '', intro: s.intro || '', body: s.body || [], conclusion: s.conclusion || '',
-    why: s.why || s.implication || '', lessons: s.lessons || [], details: s.details || [...(s.points || []), ...(s.numbers || [])],
+    what: s.what || s.lead || '', intro: unlabel(s.intro), body: L(s.body), conclusion: unlabel(s.conclusion),
+    why: unlabel(s.why || s.implication), lessons: L(s.lessons), details: L(s.details || [...(s.points || []), ...(s.numbers || [])]),
   };
 }
 const title = (a) => (state.lang === 'en' ? a.title_en : a.title_vi) || a.title_vi || a.title_orig;
@@ -321,14 +325,10 @@ async function renderArticle(id) {
       <h1>${esc(title(a))}</h1>
       <div class="src">${a.cluster_size > 1 ? `<b>${a.cluster_size} ${t('sources')}</b> · ` : ''}${srcs.map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)).join(', ')}</div>
       ${s.what ? `<p class="standfirst"><span class="kicker">${state.lang === 'en' ? 'Key point' : 'Ý chính'}</span>${hl(s.what)}</p>` : ''}
-      ${(s.why || s.lessons.length) ? `<div class="keybox">${s.why ? `<div class="key-i"><b>${t('why')}</b><span>${hl(plain(s.why).length > 170 ? plain(s.why).slice(0, 167).replace(/\s+\S*$/, '') + '…' : s.why)}</span></div>` : ''}${s.lessons[0] ? `<div class="key-i"><b>${t('lessons')}</b><span>${hl(s.lessons[0])}</span></div>` : ''}</div>` : ''}
-      ${thin ? `<p class="notice">${state.lang === 'en' ? 'This story still has the short summary. The full structured version will appear after the next hourly update.' : 'Bài này đang ở bản tóm tắt ngắn. Bản đủ cấu trúc (mở, thân, kết, bài học) đang được viết lại và sẽ có sau lượt cập nhật tới.'}</p>` : ''}
-      ${s.intro ? `<section class="blk"><h2>${t('intro')}</h2><p>${hl(s.intro)}</p></section>` : ''}
-      ${s.body.length ? `<section class="blk"><h2>${t('body')}</h2>${s.body.map((p) => `<p>${hl(p)}</p>`).join('')}</section>` : ''}
-      ${s.conclusion ? `<section class="blk"><h2>${t('conclusion')}</h2><p>${hl(s.conclusion)}</p></section>` : ''}
-      ${s.why ? `<section class="call b-why"><h2>${t('why')}</h2><p>${hl(s.why)}</p></section>` : ''}
-      ${s.lessons.length ? `<section class="call b-lesson"><h2>${icon.lesson}${t('lessons')}</h2><ol>${s.lessons.map((p) => `<li>${hl(p)}</li>`).join('')}</ol><p class="mini-note">◆ ${state.lang === 'en' ? 'Saved to your knowledge brain' : 'Đã lưu vào bộ não tri thức'}</p></section>` : ''}
+      ${thin ? `<p class="notice">${state.lang === 'en' ? 'This story still has the short summary. The full structured version will appear after the next hourly update.' : 'Bài này đang ở bản tóm tắt ngắn. Bản đầy đủ đang được viết lại và sẽ có sau lượt cập nhật tới.'}</p>` : ''}
+      ${(s.intro || s.body.length || s.conclusion) ? `<section class="blk story">${[s.intro, ...s.body, s.conclusion].filter(Boolean).map((p) => `<p>${hl(p)}</p>`).join('')}</section>` : ''}
       ${s.details.length ? `<section class="blk b-det"><h2>${t('details')}</h2><ul>${s.details.map((p) => `<li>${hl(p)}</li>`).join('')}</ul></section>` : ''}
+      ${(s.why || s.lessons.length) ? `<section class="call b-lesson"><h2>${icon.lesson}${t('takeaway')}</h2>${s.why ? `<p>${hl(s.why)}</p>` : ''}${s.lessons.length ? `<ol>${s.lessons.map((p) => `<li>${hl(p)}</li>`).join('')}</ol>` : ''}<p class="mini-note">◆ ${state.lang === 'en' ? 'Saved to your knowledge brain' : 'Đã lưu vào bộ não tri thức'}</p></section>` : ''}
       <section class="kn"><h2>${t('branch')}</h2>
         <a class="kn-branch" href="#/brain/b/${enc(k.branch)}">${esc(k.branch)}</a>
         ${k.concepts.map((c) => `<a class="kn-c" href="#/brain/c/${enc(c)}">${esc(cap(c))}</a>`).join('')}
