@@ -278,23 +278,26 @@ export async function analyzeDoc(input) {
 }
 
 // ---------- Đồng bộ điện thoại ↔ PC qua một Gist bí mật trên GitHub của anh (0đ) ----------
-// Dữ liệu được mã hóa AES-GCM bằng chính mã GitHub trước khi gửi, nên kể cả ai có link Gist cũng không đọc được.
+// Gist bí mật: chỉ ai có link mới mở được, link không nằm ở đâu công khai. Nội dung mã hóa AES-GCM theo tài khoản GitHub,
+// nên mỗi máy dùng mã (token) nào của cùng tài khoản cũng đọc được: không còn lỗi "mỗi máy một mã thì không đồng bộ".
 const SYNC_KEYS = ['brain', 'savedArticles', 'analyses', 'events', 'votes', 'voteMeta', 'follows', 'muted', 'geminiKey'];
 const SYNC_FILE = 'app-news-sync.json';
 const raw = (k, d) => { try { return JSON.parse(localStorage.getItem('bt:' + k)) ?? d; } catch { return d; } };
 const rawSet = (k, v) => { try { localStorage.setItem('bt:' + k, JSON.stringify(v)); } catch {} };
 export const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=App+news+sync&description=Dong+bo+du+lieu+App+news+giua+dien+thoai+va+PC&expires_in=none&gists=write';
 export const syncToken = () => raw('ghToken', '');
+export const syncPending = () => !!pushTimer;
+export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; return syncNow().catch(() => {}); } }
 export const syncInfo = () => raw('syncInfo', {});
 let pushTimer = null;
 let applying = false;
 function touched(k) {
   if (applying || !SYNC_KEYS.includes(k)) return;
   const ts = raw('syncTs', {}); ts[k] = Date.now(); rawSet('syncTs', ts);
-  if (syncToken()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => syncNow().catch(() => {}), 2500); }
+  if (syncToken()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; syncNow().catch(() => {}); }, 2500); }
 }
-async function cryptoKey(token) {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('app-news:' + token));
+async function cryptoKey(secret) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('app-news:' + secret));
   return crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -304,10 +307,17 @@ async function seal(token, obj) {
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cryptoKey(token), new TextEncoder().encode(JSON.stringify(obj))));
   return JSON.stringify({ app: 'app-news', enc: 1, iv: b64(iv), data: b64(ct) });
 }
-async function unseal(token, text) {
+async function unseal(secrets, text) {
   const w = JSON.parse(text);
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv) }, await cryptoKey(token), unb64(w.data));
-  return JSON.parse(new TextDecoder().decode(pt));
+  for (const sec of secrets) {
+    try { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv) }, await cryptoKey(sec), unb64(w.data)); return JSON.parse(new TextDecoder().decode(pt)); } catch {}
+  }
+  throw new Error('undecryptable');
+}
+async function accountSecret(token) {
+  let id = raw('syncAcct', '');
+  if (!id) { id = String((await gh(token, '/user')).id); rawSet('syncAcct', id); }
+  return 'acct:' + id;
 }
 async function gh(token, path, opt = {}) {
   const r = await fetch('https://api.github.com' + path, { ...opt, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) }, cache: 'no-store' });
@@ -390,6 +400,9 @@ export function syncNow() {
   syncing = (async () => {
     const token = syncToken();
     if (!token) return false;
+    // bản trước mã hóa theo từng mã: gộp cộng dồn một lần để cứu dữ liệu của cả hai máy
+    if (!raw('syncV2', false)) { rawSet('syncFirst', true); rawSet('syncV2', true); }
+    const secret = await accountSecret(token);
     let gid = await findGist(token);
     let remote = {};
     if (gid) {
@@ -398,7 +411,8 @@ export function syncNow() {
       const f = g?.files?.[SYNC_FILE];
       if (f) {
         const text = f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content;
-        try { remote = (await unseal(token, text)).keys || {}; } catch { remote = {}; } // mã mới không giải được bản cũ: ghi đè
+        try { remote = (await unseal([secret, token], text)).keys || {}; }
+        catch { remote = {}; rawSet('syncFirst', true); } // không giải được (bản cũ của mã khác): giữ nguyên dữ liệu máy này, gộp rồi ghi bản mới
       }
     }
     const first = raw('syncFirst', false);
@@ -407,17 +421,17 @@ export function syncNow() {
     const mine = localSnapshot();
     const differs = JSON.stringify(Object.fromEntries(Object.entries(mine).map(([k, x]) => [k, x.ts]))) !== JSON.stringify(Object.fromEntries(Object.entries(remote).filter(([k]) => mine[k]).map(([k, x]) => [k, x.ts])));
     if (!gid || differs) {
-      const body = JSON.stringify({ description: 'App news – dữ liệu đồng bộ (đã mã hóa)', files: { [SYNC_FILE]: { content: await seal(token, { v: 1, at: new Date().toISOString(), keys: mine }) } }, ...(gid ? {} : { public: false }) });
+      const body = JSON.stringify({ description: 'App news – dữ liệu đồng bộ (đã mã hóa)', files: { [SYNC_FILE]: { content: await seal(secret, { v: 1, at: new Date().toISOString(), keys: mine }) } }, ...(gid ? {} : { public: false }) });
       const g = await gh(token, gid ? '/gists/' + gid : '/gists', { method: gid ? 'PATCH' : 'POST', body });
       if (!gid) rawSet('syncGist', g.id);
     }
     rawSet('syncInfo', { at: new Date().toISOString() });
     return changed;
-  })().finally(() => { syncing = null; });
+  })().catch((e) => { rawSet('syncInfo', { ...syncInfo(), err: e.message || String(e), errAt: new Date().toISOString() }); throw e; }).finally(() => { syncing = null; });
   return syncing;
 }
 export async function setSyncToken(t) {
-  rawSet('ghToken', t.trim()); rawSet('syncGist', ''); rawSet('syncInfo', {}); rawSet('syncFirst', true);
+  rawSet('ghToken', t.trim()); rawSet('syncGist', ''); rawSet('syncInfo', {}); rawSet('syncFirst', true); rawSet('syncAcct', '');
   if (!t.trim()) return false;
   return syncNow();
 }
