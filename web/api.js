@@ -163,23 +163,46 @@ async function claudeSampler(waitMs = 25000) {
   if (!sampler) samplerP = null; // lần sau thử lại
   return sampler;
 }
-export async function aiAvailable() { return !!(geminiKey() || (await claudeSampler())); }
-export async function askAI(system, history, onText) {
-  const key = geminiKey();
-  if (key) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.4 } }),
-    });
-    if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? 'Khóa Gemini không hợp lệ, anh kiểm tra lại ở Cài đặt' : res.status === 429 ? 'Hết lượt miễn phí trong phút này, thử lại sau ít giây' : 'Gemini lỗi ' + res.status);
-    const d = await res.json();
-    return d.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '(không có trả lời)';
-  }
+export async function aiAvailable() { return !!((inClaudeFrame() && (await claudeSampler())) || geminiKey() || (await claudeSampler())); }
+// Trong khung Claude: dùng Claude (khung chặn gọi ra Google). Bản web: Gemini, model chính lỗi/quá tải thì thử model dự phòng.
+export async function aiSource() { return inClaudeFrame() && (await claudeSampler()) ? 'Claude' : geminiKey() ? 'Gemini' : (await claudeSampler()) ? 'Claude' : ''; }
+async function askClaude(system, history, onText) {
   const s = await claudeSampler();
   if (!s) throw new Error('NO_AI');
   const msgs = history.map((m, i) => ({ role: m.role, content: i === 0 ? system + '\n\n' + m.content : m.content }));
   const r = await s(msgs, { cache: false, modelTier: 'quick', onText: onText ? ({ text }) => onText(text) : undefined });
   return r.text;
+}
+async function askGemini(system, history) {
+  const key = geminiKey();
+  let last = '';
+  for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash']) {
+    let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.4 } }),
+      });
+    } catch { last = 'Không kết nối được Gemini (mạng hoặc trình duyệt chặn)'; continue; }
+    if (res.ok) {
+      const d = await res.json();
+      const txt = d.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('');
+      if (txt) return txt;
+      last = 'Gemini không trả lời câu này'; continue;
+    }
+    const body = await res.text().catch(() => '');
+    if ((res.status === 400 && /API_KEY|api key/i.test(body)) || res.status === 401 || res.status === 403) throw new Error('Khóa Gemini không hợp lệ, anh kiểm tra lại ở Cài đặt');
+    last = res.status === 429 ? 'Hết lượt Gemini miễn phí, thử lại sau ít phút' : 'Gemini lỗi ' + res.status;
+  }
+  throw new Error(last || 'Lỗi gọi Gemini');
+}
+export async function askAI(system, history, onText) {
+  if (inClaudeFrame() && (await claudeSampler())) return askClaude(system, history, onText);
+  if (geminiKey()) {
+    try { return await askGemini(system, history); }
+    catch (e) { if (await claudeSampler()) return askClaude(system, history, onText); throw e; }
+  }
+  return askClaude(system, history, onText);
 }
 export function chatHistory(id) { return LS.get('chat:' + id, []); }
 export function saveChat(id, h) { LS.set('chat:' + id, h.slice(-20)); }

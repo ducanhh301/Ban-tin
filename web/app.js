@@ -397,7 +397,7 @@ ${ctxText || articleContext(a)}`;
     $('#clr')?.addEventListener('click', () => { hist = []; api.saveChat(a.id, hist); draw(); });
     showSrc();
   };
-  async function showSrc() { const el = $('#ai-src'); if (!el) return; const ok = await api.aiAvailable(); el.textContent = ok ? 'AI: ' + (api.geminiKey() ? 'Gemini' : 'Claude') : ''; }
+  async function showSrc() { const el = $('#ai-src'); if (!el) return; const src = await api.aiSource(); el.textContent = src ? 'AI: ' + src : ''; }
   async function ask(q) {
     q = (q || '').trim();
     if (!q || busy) return;
