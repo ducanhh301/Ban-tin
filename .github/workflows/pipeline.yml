@@ -1,8 +1,12 @@
 name: Bản tin tự động
 on:
   schedule:
-    - cron: '15 0-1,3-10,12-16,23 * * *'   # thu thập mỗi giờ, 06:15–23:15 giờ VN
-    - cron: '20 2,11 * * *'                # chốt bản tin 09:20 / 18:20, chờ tới 10:00 / 19:00 (GitHub hay chạy trễ)
+    # GitHub hay chạy lịch trễ 30–90 phút hoặc bỏ lượt, nên đặt nhiều mốc; lượt nào tới trong khung giờ
+    # bản tin mà hôm đó chưa có bản tin thì tự chốt (xem bước "Xác định việc cần chạy").
+    - cron: '17 0-16,23 * * *'              # thu thập mỗi giờ, 06:17–23:17 giờ VN
+    - cron: '43 1,10 * * *'                 # 08:43 / 17:43 giờ VN
+    - cron: '4 2,11 * * *'                  # 09:04 / 18:04
+    - cron: '33 2,11 * * *'                 # 09:33 / 18:33
   push:
     branches: [main]
     paths: ['web/**', 'pipeline/**', '.github/workflows/pipeline.yml']
@@ -22,7 +26,7 @@ concurrency: { group: pipeline, cancel-in-progress: false }
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     environment: { name: github-pages, url: '${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}' }
     env:
       DATA_DIR: store/data
@@ -48,8 +52,15 @@ jobs:
       - name: Xác định việc cần chạy
         id: mode
         run: |
-          M="${{ github.event_name == 'schedule' && (github.event.schedule == '20 2,11 * * *' && 'digest' || 'collect') || github.event_name == 'workflow_dispatch' && inputs.mode || 'digest' }}"
+          M="${{ github.event_name == 'schedule' && 'collect' || github.event_name == 'workflow_dispatch' && inputs.mode || 'digest' }}"
           NOW="${{ github.event_name != 'schedule' && '1' || '0' }}"
+          # Lịch tự động: trong khung 08:30–14:00 (sáng) hoặc 17:30–23:00 (tối) giờ VN, nếu hôm nay chưa có bản tin đó thì chốt luôn
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            D=$(TZ=Asia/Ho_Chi_Minh date +%F); H=$(TZ=Asia/Ho_Chi_Minh date +%-H); MI=$(TZ=Asia/Ho_Chi_Minh date +%-M); T=$((H*60+MI))
+            HAVE() { grep -q "\"$D-$1\"" store/data/digests.json 2>/dev/null; }
+            if [ $T -ge 510 ] && [ $T -lt 840 ] && ! HAVE sang; then M=digest; fi
+            if [ $T -ge 1050 ] && [ $T -lt 1380 ] && ! HAVE toi; then M=digest; fi
+          fi
           # Chưa có dữ liệu (lần đầu): chạy luôn một bản tin
           if [ "$M" = "deploy" ] && [ ! -f store/data/digests.json ]; then M=digest; NOW=1; fi
           echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "now=$NOW" >> "$GITHUB_OUTPUT"; echo "Chế độ: $M"
